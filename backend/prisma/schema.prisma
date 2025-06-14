@@ -1,0 +1,126 @@
+// schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  username  String   @unique
+  role      Role     @default(PLAYER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  achievements       Achievement[]
+  ownedOrganizations Organization[]
+  organizations      OrganizationMember[]
+  teams              TeamMember[]
+  votes              Vote[]
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  ownerId   String
+  createdAt DateTime @default(now())
+
+  owner   User                 @relation(fields: [ownerId], references: [id])
+  teams   Team[]
+  members OrganizationMember[]
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  user           User         @relation(fields: [userId], references: [id])
+  userId         String
+  role           OrgRole      @default(MEMBER)
+  joinedAt       DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+}
+
+model Team {
+  id             String       @id @default(uuid())
+  name           String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  createdAt      DateTime     @default(now())
+
+  members      TeamMember[]
+  achievements Achievement[]
+
+  @@unique([name, organizationId])
+}
+
+model TeamMember {
+  id     String   @id @default(uuid())
+  team   Team     @relation(fields: [teamId], references: [id])
+  teamId String
+  user   User     @relation(fields: [userId], references: [id])
+  userId String
+  role   TeamRole @default(PLAYER)
+
+  @@unique([teamId, userId])
+}
+
+model AchievementCategory {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  achievements Achievement[]
+}
+
+model Achievement {
+  id          String              @id @default(uuid())
+  title       String
+  description String?
+  game        String
+  user        User                @relation(fields: [userId], references: [id])
+  userId      String
+  team        Team?               @relation(fields: [teamId], references: [id])
+  teamId      String?
+  category    AchievementCategory @relation(fields: [categoryId], references: [id])
+  categoryId  String
+  createdAt   DateTime            @default(now())
+  votes       Vote[]
+}
+
+model Vote {
+  id            String      @id @default(uuid())
+  user          User        @relation(fields: [userId], references: [id])
+  userId        String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  achievementId String
+  createdAt     DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+}
+
+enum Role {
+  PLAYER
+  MODERATOR
+  ADMIN
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum TeamRole {
+  LEADER
+  MEMBER
+  PLAYER
+}
