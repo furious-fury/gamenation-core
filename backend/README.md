@@ -107,11 +107,19 @@ npx prisma migrate dev
 - `GET /api/soft-achievements/nominations/:id` - Get nomination by ID
 - `PUT /api/soft-achievements/nominations/:id` - Update nomination (admin/moderator)
 - `DELETE /api/soft-achievements/nominations/:id` - Delete nomination (admin/moderator)
- 
+
+### 🎮 Events
+
+- `GET /api/events` - List all events
+- `GET /api/events/:id` - Get event details by ID including player stats
+
 ### 👑 Admin Endpoints (require admin role)
 
 - `GET /api/admin/stats` - Get system statistics
 - `GET /api/admin/achievements` - List all achievements (admin view)
+- `POST /api/admin/events` - Create new event (admin/moderator)
+- `PUT /api/admin/events/:id` - Update event details (admin/moderator)
+- `DELETE /api/admin/events/:id` - Delete event and related player stats (admin/moderator)
 - `GET /api/admin/soft-achievements` - List all soft achievements (admin view)
 - `GET /api/admin/soft-achievements/nominations` - List all nominations (admin view)
 - `PUT /api/admin/achievements/:id/approve` - Approve achievement
@@ -184,24 +192,65 @@ npm test
 
 ## 🧠 System Design Overview
 
-### Achievement System
+### Core Systems
 
-GameNation features a robust achievement system with the following key components:
+#### 1. Authentication & Authorization
+- JWT-based authentication with role-based access control (RBAC)
+- Three-tier role system: Players, Moderators, and Admins
+- Secure password hashing with bcrypt
+- Token blacklisting for secure logout
 
-- **Achievement**: Permanent, verified player accomplishments that appear on user profiles
-- **Soft Achievement**: Temporary or event-based recognitions managed by admins
-- **Nominations**: Admin/moderator submitted candidates for soft achievements
+#### 2. Achievement System
+- **Standard Achievements**: Permanent, verified accomplishments with status tracking (PENDING/APPROVED/REJECTED)
+- **Soft Achievements**: Temporary or community-driven recognitions
+- **Nominations & Voting**: Community can nominate and vote for soft achievements
+- **Moderation Workflow**: Admin/moderator approval system for all submissions
 
-### User Roles & Permissions
+#### 3. Event Management
+- **Event Creation & Management**: Organize gaming events with details like date, location, and description
+- **Player Statistics**: Track player performance and statistics per event
+- **Role-Based Access**: Admin/Moderator controlled event management
+- **Flexible Scheduling**: Support for both one-time and recurring events
 
-- **Players**: Can view achievements and participate in events
-- **Moderators**: Can manage soft achievements and nominations
-- **Admins**: Full system access including user management and system configuration
+#### 4. Leaderboard System
+- Global leaderboards across all games
+- Game-specific rankings
+- Event-based competitions
+- Team-based leaderboards
 
 ### Data Flow
 
-1. Players submit achievements for verification
-2. Admins review and approve/reject submissions
-3. Approved achievements are displayed on user profiles
-4. Admins can create special events and soft achievements
-5. System generates and updates leaderboards based on achievements
+1. **User Submissions**
+   - Players submit achievements with evidence
+   - Community members nominate for soft achievements
+   - Votes are cast on nominations
+
+2. **Moderation**
+   - Admins/Moderators review submissions
+   - Achievements are approved, rejected, or marked for revision
+   - Event results are verified and finalized
+
+3. **Display & Recognition**
+   - Approved achievements appear on user profiles
+   - Leaderboards are updated in real-time
+   - Event statistics and results are published
+
+4. **Administration**
+   - System admins manage users, roles, and permissions
+   - Content moderation and community management
+   - System health monitoring and maintenance
+
+### Security & Performance
+
+- **Data Protection**: Input validation and sanitization
+- **Rate Limiting**: Protection against abuse
+- **Caching**: Optimized database queries and response caching
+- **Error Handling**: Comprehensive error logging and user-friendly messages
+- **API Security**: JWT validation, CORS, and helmet middleware
+
+### Scalability
+
+- Stateless API design for horizontal scaling
+- Efficient database indexing and query optimization
+- Modular architecture for easy feature additions
+- Environment-based configuration for different deployment scenarios
