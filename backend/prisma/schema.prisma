@@ -18,58 +18,8 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  achievements       Achievement[]
-  ownedOrganizations Organization[]
-  organizations      OrganizationMember[]
-  teams              TeamMember[]
-  votes              Vote[]
-}
-
-model Organization {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  ownerId   String
-  createdAt DateTime @default(now())
-
-  owner   User                 @relation(fields: [ownerId], references: [id])
-  teams   Team[]
-  members OrganizationMember[]
-}
-
-model OrganizationMember {
-  id             String       @id @default(uuid())
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  organizationId String
-  user           User         @relation(fields: [userId], references: [id])
-  userId         String
-  role           OrgRole      @default(MEMBER)
-  joinedAt       DateTime     @default(now())
-
-  @@unique([organizationId, userId])
-}
-
-model Team {
-  id             String       @id @default(uuid())
-  name           String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  organizationId String
-  createdAt      DateTime     @default(now())
-
-  members      TeamMember[]
   achievements Achievement[]
-
-  @@unique([name, organizationId])
-}
-
-model TeamMember {
-  id     String   @id @default(uuid())
-  team   Team     @relation(fields: [teamId], references: [id])
-  teamId String
-  user   User     @relation(fields: [userId], references: [id])
-  userId String
-  role   TeamRole @default(PLAYER)
-
-  @@unique([teamId, userId])
+  votes        Vote[]
 }
 
 model AchievementCategory {
@@ -88,10 +38,12 @@ model Achievement {
   game        String
   user        User                @relation(fields: [userId], references: [id])
   userId      String
-  team        Team?               @relation(fields: [teamId], references: [id])
-  teamId      String?
   category    AchievementCategory @relation(fields: [categoryId], references: [id])
   categoryId  String
+  status      AchievementStatus   @default(PENDING)
+  verifiedBy  String?             // ID of admin who verified
+  verifiedAt  DateTime?           // When verified
+  rejectionReason String?         // Reason for rejection (optional)
   createdAt   DateTime            @default(now())
   votes       Vote[]
 }
@@ -113,14 +65,8 @@ enum Role {
   ADMIN
 }
 
-enum OrgRole {
-  OWNER
-  ADMIN
-  MEMBER
-}
-
-enum TeamRole {
-  LEADER
-  MEMBER
-  PLAYER
+enum AchievementStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }

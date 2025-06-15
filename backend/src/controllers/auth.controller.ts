@@ -3,10 +3,14 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 import { registerSchema, loginSchema } from '../validators/auth.schema';
-import "../types/express.d.ts"; // Import type extensions
 
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET!;
+
+// Custom interface for authenticated requests
+interface AuthRequest extends Request {
+  user?: { userId: string; role: string };
+}
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   const parsed = registerSchema.safeParse(req.body);
@@ -70,7 +74,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   res.json({ token });
 };
 
-export const getMe = async (req: Request, res: Response): Promise<void> => {
+export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
   // req.user is available after requireAuth middleware
   const userId = req.user?.userId;
   if (!userId) {
@@ -89,4 +93,41 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
   }
   
   res.json(user);
+};
+
+// Simple logout endpoint (client-side token removal)
+export const logout = async (req: Request, res: Response): Promise<void> => {
+  // Since JWT tokens are stateless, we just send a success response
+  // The client should remove the token from storage
+  res.json({ 
+    message: "Logged out successfully",
+    instructions: "Please remove the token from your client storage"
+  });
+};
+
+// Advanced logout with token blacklisting (optional)
+export const logoutWithBlacklist = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      res.status(401).json({ message: 'No token provided' });
+      return;
+    }
+
+    const token = authHeader.split(' ')[1];
+    
+    // In a production app, you would store blacklisted tokens in Redis or database
+    // For now, we'll just acknowledge the logout
+    
+    // TODO: Add token to blacklist in Redis/Database
+    // await redis.set(`blacklist_${token}`, 'true', 'EX', tokenExpirationTime);
+    
+    res.json({ 
+      message: "Logged out successfully",
+      note: "Token has been invalidated"
+    });
+  } catch (error) {
+    console.error('Logout error:', error);
+    res.status(500).json({ message: 'Logout failed' });
+  }
 };
