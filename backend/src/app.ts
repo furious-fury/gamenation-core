@@ -30,26 +30,16 @@ app.use("/api/auth", authRoutes);
 
 // Admin routes
 app.use("/api/admin", adminRoutes);
-
-//Achievements routes
-app.use("/api/achievements", achievementsRoutes);
-
-//Soft achievement routes
-app.use("/api/soft-achievements", softAchievementRoutes);
-
-// Leaderboard routes
-app.use("/api/leaderboard", leaderboardRoutes);
-
-//Team routes
-app.use("/api/teams", teamRoutes);
-
-// Public Event routes
-app.use("/api/events", eventRoutes);
-
-// Admin Event routes
 app.use("/api/admin/events", adminEventRoutes);
 
-// Other routes
+// Other feature routes
+app.use("/api/achievements", achievementsRoutes);
+app.use("/api/soft-achievements", softAchievementRoutes);
+app.use("/api/leaderboard", leaderboardRoutes);
+app.use("/api/teams", teamRoutes);
+app.use("/api/events", eventRoutes);
+
+// General catch-all route should be last
 app.use('/api', routes);
 
 // Health check route
@@ -57,7 +47,7 @@ app.get('/', (_req, res) => {
   res.json({ message: 'Welcome to GameNationAfrica API' });
 });
 
-// Add this before the error handler if you need a 404 handler
+// 404 handler
 app.use((req: Request, res: Response) => {
   res.status(404).json({ 
     message: 'Route not found',
