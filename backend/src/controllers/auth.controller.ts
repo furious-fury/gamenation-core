@@ -139,7 +139,26 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
         email: true,
         username: true,
         role: true,
-        // Add any other fields you want to return
+        createdAt: true,
+        updatedAt: true,
+        achievements: {
+          where: { status: 'APPROVED' },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            category: true,
+            createdAt: true,
+          },
+        },
+        softAchievements: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            createdAt: true,
+          },
+        },
       },
     });
 
@@ -150,8 +169,8 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.json(user);
   } catch (error) {
-    console.error('Get me error:', error);
-    res.status(500).json({ message: 'Failed to fetch user' });
+    console.error('Error fetching user profile:', error);
+    res.status(500).json({ message: 'Error fetching user profile' });
   }
 };
 

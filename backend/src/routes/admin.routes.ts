@@ -1,10 +1,17 @@
 import { Router } from 'express';
 import {
-  getPendingAchievements,
   approveAchievement,
   rejectAchievement,
   getAdminStats,
-  getAllAchievementsAdmin
+  getAllAchievementsAdmin,
+  getAllSoftAchievementsAdmin,
+  updateSoftAchievement,
+  deleteSoftAchievement,
+  getAllNominationsAdmin,
+  updateNomination,
+  deleteNomination,
+  updateAchievement,
+  deleteAchievement,
 } from '../controllers/admin.controller';
 import { requireAdmin, requireStrictAdmin } from '../middlewares/admin.middleware';
 
@@ -14,10 +21,21 @@ const router = Router();
 router.get('/stats', requireAdmin, getAdminStats);
 
 // Achievement management routes
-router.get('/achievements/pending', requireAdmin, getPendingAchievements);
 router.get('/achievements', requireAdmin, getAllAchievementsAdmin);
 router.put('/achievements/:id/approve', requireAdmin, approveAchievement);
 router.put('/achievements/:id/reject', requireAdmin, rejectAchievement);
+router.delete('/achievements/:id', requireStrictAdmin, deleteAchievement);
+router.put('/achievements/:id', requireAdmin, updateAchievement);
+
+// Soft achievement management routes (admin only)
+router.get('/soft-achievements', requireAdmin, getAllSoftAchievementsAdmin);
+router.put('/soft-achievements/:id', requireAdmin, updateSoftAchievement);
+router.delete('/soft-achievements/:id', requireStrictAdmin, deleteSoftAchievement);
+
+// Nomination management routes (admin only)
+router.get('/soft-achievements/nominations', requireAdmin, getAllNominationsAdmin);
+router.put('/soft-achievements/nominations/:id', requireAdmin, updateNomination);
+router.delete('/soft-achievements/nominations/:id', requireAdmin, deleteNomination);
 
 // Future admin-only routes (strict admin access)
 // router.get('/users', requireStrictAdmin, getAllUsers);

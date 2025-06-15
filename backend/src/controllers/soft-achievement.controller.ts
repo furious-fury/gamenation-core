@@ -78,3 +78,39 @@ export const getNominationById = async (
     next(error);
   }
 };
+
+export const deleteNomination = async (
+  req: Request<{ id: string }>,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    // Check if nomination exists
+    const nomination = await prisma.softNomination.findUnique({
+      where: { id },
+    });
+
+    if (!nomination) {
+      res.status(404).json({ message: 'Nomination not found' });
+      return;
+    }
+
+    // Delete the nomination
+    await prisma.softNomination.delete({
+      where: { id },
+    });
+
+    res.status(204).end();
+  } catch (error) {
+    console.error('Error deleting nomination:', error);
+    next(error);
+  }
+};
+
+export default {
+  getNominations,
+  getNominationById,
+  deleteNomination,
+};

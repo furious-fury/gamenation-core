@@ -81,6 +81,8 @@ npx prisma migrate dev
 - `POST /api/auth/register` - Register a new user
 - `POST /api/auth/login` - User login
 - `GET /api/auth/me` - Get current user profile (requires auth)
+- `POST /api/auth/logout` - Logout user
+- `POST /api/auth/logout-secure` - Logout user and blacklist token
 
 ### 🏆 Achievements
 
@@ -102,14 +104,24 @@ npx prisma migrate dev
 - `POST /api/soft-achievements` - Create new soft achievement (admin only)
 - `GET /api/soft-achievements/nominations` - List all nominations
 - `POST /api/soft-achievements/nominations` - Nominate for soft achievement (admin/moderator only)
-
+- `GET /api/soft-achievements/nominations/:id` - Get nomination by ID
+- `PUT /api/soft-achievements/nominations/:id` - Update nomination (admin/moderator)
+- `DELETE /api/soft-achievements/nominations/:id` - Delete nomination (admin/moderator)
+ 
 ### 👑 Admin Endpoints (require admin role)
 
 - `GET /api/admin/stats` - Get system statistics
 - `GET /api/admin/achievements` - List all achievements (admin view)
-- `GET /api/admin/achievements/pending` - List pending achievements
+- `GET /api/admin/soft-achievements` - List all soft achievements (admin view)
+- `GET /api/admin/soft-achievements/nominations` - List all nominations (admin view)
 - `PUT /api/admin/achievements/:id/approve` - Approve achievement
 - `PUT /api/admin/achievements/:id/reject` - Reject achievement with reason
+- `PUT /api/admin/achievements/:id` - Update achievement (admin)
+- `PUT /api/admin/soft-achievements/nominations/:id` - Update nomination (admin)
+- `DELETE /api/admin/achievements/:id` - Delete achievement (admin)
+- `DELETE /api/admin/soft-achievements/nominations/:id` - Delete nomination (admin)
+- `PUT /api/admin/soft-achievements/:id` - Update soft achievement (admin)
+- `DELETE /api/admin/soft-achievements/:id` - Delete soft achievement (admin)
 
 ## 🔐 User Roles
 

@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { AchievementStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 
@@ -270,5 +270,310 @@ export const getAllAchievementsAdmin = async (req: AuthRequest, res: Response): 
   } catch (error) {
     console.error('Error fetching achievements:', error);
     res.status(500).json({ message: 'Failed to fetch achievements' });
+  }
+};
+
+// Get all soft achievements (admin view with additional data)
+export const getAllSoftAchievementsAdmin = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const softAchievements = await prisma.softAchievement.findMany({
+      include: {
+        User: { select: { id: true, username: true, email: true } },
+        achievement: true,
+        nominations: {
+          include: {
+            user: { select: { id: true, username: true } },
+            _count: { select: { votes: true } }
+          }
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(softAchievements);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update soft achievement (admin only)
+export const updateSoftAchievement = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const { title, description, startAt, endAt, isActive } = req.body;
+
+    const updated = await prisma.softAchievement.update({
+      where: { id },
+      data: {
+        ...(title && { title }),
+        ...(description && { description }),
+        ...(startAt && { startAt: new Date(startAt) }),
+        ...(endAt && { endAt: new Date(endAt) }),
+        ...(isActive !== undefined && { isActive }),
+      },
+      include: {
+        User: { select: { id: true, username: true, email: true } },
+        achievement: true,
+      },
+    });
+
+    res.json(updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Delete soft achievement (admin only)
+export const deleteSoftAchievement = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+
+    // First delete all related soft votes
+    await prisma.softVote.deleteMany({
+      where: {
+        nomination: {
+          softAchievementId: id
+        }
+      },
+    });
+
+    // Then delete all related nominations
+    await prisma.softNomination.deleteMany({
+      where: { softAchievementId: id },
+    });
+
+    // Finally, delete the soft achievement
+    await prisma.softAchievement.delete({
+      where: { id },
+    });
+
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Get all nominations (admin view with additional data)
+export const getAllNominationsAdmin = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const nominations = await prisma.softNomination.findMany({
+      include: {
+        user: { select: { id: true, username: true, email: true } },
+        softAchievement: true,
+        votes: {
+          include: {
+            user: { select: { id: true, username: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(nominations);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update a nomination (admin only)
+export const updateNomination = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const { softAchievementId, userId } = req.body;
+
+    // Check if the nomination exists
+    const existingNomination = await prisma.softNomination.findUnique({
+      where: { id },
+    });
+
+    if (!existingNomination) {
+      res.status(404).json({ message: 'Nomination not found' });
+      return;
+    }
+
+    // Prepare update data
+    const updateData: any = {};
+    if (softAchievementId) {
+      // Verify the soft achievement exists
+      const softAchievement = await prisma.softAchievement.findUnique({
+        where: { id: softAchievementId },
+      });
+      if (!softAchievement) {
+        res.status(404).json({ message: 'Soft achievement not found' });
+        return;
+      }
+      updateData.softAchievementId = softAchievementId;
+    }
+
+    if (userId) {
+      // Verify the user exists
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+      });
+      if (!user) {
+        res.status(404).json({ message: 'User not found' });
+        return;
+      }
+      updateData.userId = userId;
+    }
+
+    // Check for duplicate nomination if either field is being updated
+    if (softAchievementId || userId) {
+      const duplicate = await prisma.softNomination.findFirst({
+        where: {
+          id: { not: id }, // Exclude current nomination
+          softAchievementId: softAchievementId || existingNomination.softAchievementId,
+          userId: userId || existingNomination.userId,
+        },
+      });
+
+      if (duplicate) {
+        res.status(400).json({ message: 'This user is already nominated for this soft achievement' });
+        return;
+      }
+    }
+
+    // Update the nomination
+    const updatedNomination = await prisma.softNomination.update({
+      where: { id },
+      data: updateData,
+      include: {
+        user: { select: { id: true, username: true, email: true } },
+        softAchievement: true,
+        _count: { select: { votes: true } },
+      },
+    });
+
+    res.json(updatedNomination);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Delete a nomination (admin only)
+export const deleteNomination = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+
+    // Check if the nomination exists
+    const nomination = await prisma.softNomination.findUnique({
+      where: { id },
+    });
+
+    if (!nomination) {
+      res.status(404).json({ message: 'Nomination not found' });
+      return;
+    }
+
+    // First delete all votes for this nomination
+    await prisma.softVote.deleteMany({
+      where: { nominationId: id },
+    });
+
+    // Then delete the nomination
+    await prisma.softNomination.delete({
+      where: { id },
+    });
+
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update an achievement (admin only)
+export const updateAchievement = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { title, description, game, categoryId, evidenceUrl, status } = req.body;
+    const adminId = req.user?.id;
+
+    if (!adminId) {
+      res.status(401).json({ message: 'Admin authentication required' });
+      return;
+    }
+
+    // Check if achievement exists
+    const existingAchievement = await prisma.achievement.findUnique({
+      where: { id },
+    });
+
+    if (!existingAchievement) {
+      res.status(404).json({ message: 'Achievement not found' });
+      return;
+    }
+
+    // Prepare update data
+    const updateData: any = {
+      ...(title && { title }),
+      ...(description && { description }),
+      ...(game && { game }),
+      ...(evidenceUrl && { evidenceUrl }),
+      ...(status && { status }),
+    };
+
+    // If category is being updated, verify it exists
+    if (categoryId) {
+      const category = await prisma.achievementCategory.findUnique({
+        where: { id: categoryId },
+      });
+      if (!category) {
+        res.status(404).json({ message: 'Category not found' });
+        return;
+      }
+      updateData.categoryId = categoryId;
+    }
+
+    // Update the achievement
+    const updatedAchievement = await prisma.achievement.update({
+      where: { id },
+      data: updateData,
+      include: {
+        user: { select: { id: true, username: true, email: true } },
+        category: { select: { id: true, name: true } },
+        _count: { select: { votes: true } },
+      },
+    });
+
+    res.json(updatedAchievement);
+  } catch (error) {
+    console.error('Error updating achievement:', error);
+    res.status(500).json({ message: 'Failed to update achievement' });
+  }
+};
+
+// Delete an achievement (admin only)
+export const deleteAchievement = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const adminId = req.user?.id;
+
+    if (!adminId) {
+      res.status(401).json({ message: 'Admin authentication required' });
+      return;
+    }
+
+    // Check if achievement exists
+    const achievement = await prisma.achievement.findUnique({
+      where: { id },
+    });
+
+    if (!achievement) {
+      res.status(404).json({ message: 'Achievement not found' });
+      return;
+    }
+
+    // First delete all votes for this achievement
+    await prisma.vote.deleteMany({
+      where: { achievementId: id },
+    });
+
+    // Then delete the achievement
+    await prisma.achievement.delete({
+      where: { id },
+    });
+
+    res.status(204).end();
+  } catch (error) {
+    console.error('Error deleting achievement:', error);
+    res.status(500).json({ message: 'Failed to delete achievement' });
   }
 };
