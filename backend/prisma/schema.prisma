@@ -18,8 +18,11 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  achievements Achievement[]
-  votes        Vote[]
+  achievements     Achievement[]
+  votes            Vote[]
+  softAchievements SoftAchievement[]
+  SoftNomination   SoftNomination[]
+  SoftVote         SoftVote[]
 }
 
 model AchievementCategory {
@@ -32,20 +35,20 @@ model AchievementCategory {
 }
 
 model Achievement {
-  id          String              @id @default(uuid())
-  title       String
-  description String?
-  game        String
-  user        User                @relation(fields: [userId], references: [id])
-  userId      String
-  category    AchievementCategory @relation(fields: [categoryId], references: [id])
-  categoryId  String
-  status      AchievementStatus   @default(PENDING)
-  verifiedBy  String?             // ID of admin who verified
-  verifiedAt  DateTime?           // When verified
-  rejectionReason String?         // Reason for rejection (optional)
-  createdAt   DateTime            @default(now())
-  votes       Vote[]
+  id              String              @id @default(uuid())
+  title           String
+  description     String?
+  game            String
+  user            User                @relation(fields: [userId], references: [id])
+  userId          String
+  category        AchievementCategory @relation(fields: [categoryId], references: [id])
+  categoryId      String
+  status          AchievementStatus   @default(PENDING)
+  verifiedBy      String? // ID of admin who verified
+  verifiedAt      DateTime? // When verified
+  rejectionReason String? // Reason for rejection (optional)
+  createdAt       DateTime            @default(now())
+  votes           Vote[]
 }
 
 model Vote {
@@ -57,6 +60,41 @@ model Vote {
   createdAt     DateTime    @default(now())
 
   @@unique([userId, achievementId])
+}
+
+model SoftAchievement {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  startAt     DateTime
+  endAt       DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  nominations SoftNomination[]
+  User        User?            @relation(fields: [userId], references: [id])
+  userId      String?
+}
+
+model SoftNomination {
+  id                String          @id @default(uuid())
+  softAchievement   SoftAchievement @relation(fields: [softAchievementId], references: [id])
+  softAchievementId String
+  user              User            @relation(fields: [userId], references: [id])
+  userId            String
+  createdAt         DateTime        @default(now())
+  votes             SoftVote[]
+}
+
+model SoftVote {
+  id           String         @id @default(uuid())
+  user         User           @relation(fields: [userId], references: [id])
+  userId       String
+  nomination   SoftNomination @relation(fields: [nominationId], references: [id])
+  nominationId String
+  createdAt    DateTime       @default(now())
+
+  @@unique([userId, nominationId])
 }
 
 enum Role {
