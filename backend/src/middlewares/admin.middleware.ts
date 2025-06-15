@@ -7,7 +7,21 @@ const JWT_SECRET = process.env.JWT_SECRET!;
 
 // Custom interface for authenticated requests
 interface AuthRequest extends Request {
-  user?: { userId: string; role: string };
+  user?: {
+    id: string;
+    email: string;
+    username: string;
+    role: string;
+  };
+}
+
+interface JwtPayload {
+  id: string;
+  email: string;
+  username: string;
+  role: string;
+  iat?: number;
+  exp?: number;
 }
 
 export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -19,12 +33,17 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; role: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
     
     // Get user from database to ensure role is current
     const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: { id: true, role: true }
+      where: { id: decoded.id },
+      select: { 
+        id: true, 
+        email: true,
+        username: true,
+        role: true 
+      }
     });
 
     if (!user) {
@@ -33,14 +52,16 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
     }
 
     if (user.role !== 'ADMIN' && user.role !== 'MODERATOR') {
-      res.status(403).json({ message: 'Admin or Moderator access required' });
+      res.status(403).json({ message: 'Insufficient permissions' });
       return;
     }
 
-    req.user = { userId: user.id, role: user.role };
+    // Set user on request object
+    req.user = user;
     next();
   } catch (error) {
-    res.status(401).json({ message: 'Invalid token' });
+    console.error('Admin middleware error:', error);
+    res.status(401).json({ message: 'Invalid or expired token' });
   }
 };
 
@@ -53,11 +74,17 @@ export const requireStrictAdmin = async (req: AuthRequest, res: Response, next: 
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; role: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
     
+    // Get user from database to ensure role is current
     const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: { id: true, role: true }
+      where: { id: decoded.id },
+      select: { 
+        id: true, 
+        email: true,
+        username: true,
+        role: true 
+      }
     });
 
     if (!user) {
@@ -70,9 +97,11 @@ export const requireStrictAdmin = async (req: AuthRequest, res: Response, next: 
       return;
     }
 
-    req.user = { userId: user.id, role: user.role };
+    // Set user on request object
+    req.user = user;
     next();
   } catch (error) {
-    res.status(401).json({ message: 'Invalid token' });
+    console.error('Strict admin middleware error:', error);
+    res.status(401).json({ message: 'Invalid or expired token' });
   }
 };

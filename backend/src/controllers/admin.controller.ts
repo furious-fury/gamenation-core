@@ -1,11 +1,15 @@
 import { Request, Response } from 'express';
-import { PrismaClient, AchievementStatus } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { AchievementStatus } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 
 // Custom interface for authenticated requests
 interface AuthRequest extends Request {
-  user?: { userId: string; role: string };
+  user?: {
+    id: string;
+    email: string;
+    username: string;
+    role: string;
+  };
 }
 
 // Get all pending achievements for admin review
@@ -28,7 +32,7 @@ export const getPendingAchievements = async (req: AuthRequest, res: Response): P
           }
         }
       },
-      orderBy: { createdAt: 'asc' }
+      orderBy: { createdAt: 'desc' },
     });
 
     res.json({
@@ -45,7 +49,7 @@ export const getPendingAchievements = async (req: AuthRequest, res: Response): P
 export const approveAchievement = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const adminId = req.user?.userId;
+    const adminId = req.user?.id;
 
     if (!adminId) {
       res.status(401).json({ message: 'Admin authentication required' });
@@ -104,7 +108,7 @@ export const rejectAchievement = async (req: AuthRequest, res: Response): Promis
   try {
     const { id } = req.params;
     const { reason } = req.body;
-    const adminId = req.user?.userId;
+    const adminId = req.user?.id;
 
     if (!adminId) {
       res.status(401).json({ message: 'Admin authentication required' });

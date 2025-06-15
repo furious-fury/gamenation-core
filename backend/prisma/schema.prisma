@@ -6,7 +6,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url      = env("DIRECT_URL")
 }
 
 model User {
@@ -20,9 +20,54 @@ model User {
 
   achievements     Achievement[]
   votes            Vote[]
+  events           Event[]
   softAchievements SoftAchievement[]
   SoftNomination   SoftNomination[]
   SoftVote         SoftVote[]
+  PlayerStat       PlayerStat[]
+}
+
+model PlayerStat {
+  id      String  @id @default(cuid())
+  userId  String
+  user    User    @relation(fields: [userId], references: [id])
+  game    String
+  eventId String? // optional — a stat can be tied to an event
+  event   Event?  @relation(fields: [eventId], references: [id])
+  teamId  String? // optional — a stat can be tied to a team
+  team    Team?   @relation(fields: [teamId], references: [id])
+
+  kills   Int
+  deaths  Int
+  assists Int
+  wins    Int
+  losses  Int
+  score   Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Event {
+  id          String       @id @default(uuid())
+  name        String
+  description String?
+  startDate   DateTime
+  endDate     DateTime?
+  location    String?
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  PlayerStat  PlayerStat[]
+}
+
+model Team {
+  id         String       @id @default(uuid())
+  name       String
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  PlayerStat PlayerStat[]
 }
 
 model AchievementCategory {
@@ -35,20 +80,21 @@ model AchievementCategory {
 }
 
 model Achievement {
-  id              String              @id @default(uuid())
-  title           String
-  description     String?
-  game            String
-  user            User                @relation(fields: [userId], references: [id])
-  userId          String
-  category        AchievementCategory @relation(fields: [categoryId], references: [id])
-  categoryId      String
-  status          AchievementStatus   @default(PENDING)
-  verifiedBy      String? // ID of admin who verified
-  verifiedAt      DateTime? // When verified
-  rejectionReason String? // Reason for rejection (optional)
-  createdAt       DateTime            @default(now())
-  votes           Vote[]
+  id               String              @id @default(uuid())
+  title            String
+  description      String?
+  game             String
+  user             User                @relation(fields: [userId], references: [id])
+  userId           String
+  category         AchievementCategory @relation(fields: [categoryId], references: [id])
+  categoryId       String
+  status           AchievementStatus   @default(PENDING)
+  verifiedBy       String? // ID of admin who verified
+  verifiedAt       DateTime? // When verified
+  rejectionReason  String? // Reason for rejection (optional)
+  createdAt        DateTime            @default(now())
+  votes            Vote[]
+  softAchievements SoftAchievement[]
 }
 
 model Vote {
@@ -63,17 +109,18 @@ model Vote {
 }
 
 model SoftAchievement {
-  id          String   @id @default(uuid())
-  title       String
-  description String?
-  startAt     DateTime
-  endAt       DateTime
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  nominations SoftNomination[]
-  User        User?            @relation(fields: [userId], references: [id])
-  userId      String?
+  id            String          @id @default(uuid())
+  title         String
+  description   String?
+  startAt       DateTime
+  endAt         DateTime
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  achievementId String?         @unique
+  achievement   Achievement?    @relation(fields: [achievementId], references: [id])
+  nominations   SoftNomination[]
+  User          User?           @relation(fields: [userId], references: [id])
+  userId        String?
 }
 
 model SoftNomination {

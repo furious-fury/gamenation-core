@@ -1,31 +1,32 @@
+// prisma/seed.ts
 import { PrismaClient, Role, AchievementStatus } from '@prisma/client';
-import { faker } from '@faker-js/faker/locale/en';
+import { hash } from 'bcrypt';
 
 const prisma = new PrismaClient();
 
-// Hash password helper function
-async function hashPassword(password: string): Promise<string> {
-  const bcrypt = await import('bcrypt');
-  return bcrypt.hash(password, 10);
-}
-
 async function main() {
   // Clear existing data
-  await prisma.vote.deleteMany();
-  await prisma.achievement.deleteMany();
   await prisma.softVote.deleteMany();
   await prisma.softNomination.deleteMany();
   await prisma.softAchievement.deleteMany();
+  await prisma.vote.deleteMany();
+  await prisma.achievement.deleteMany();
   await prisma.achievementCategory.deleteMany();
+  await prisma.event.deleteMany();
+  await prisma.team.deleteMany();
+  await prisma.playerStat.deleteMany();
   await prisma.user.deleteMany();
+
+  // games list, in the future this games list should be coming from thr database
+  const games = ['Valorant', 'League of Legends', 'Dota 2', 'CS:GO', 'Overwatch'];
 
   // Create admin user
   const admin = await prisma.user.create({
     data: {
       email: 'admin@gamenation.com',
       username: 'admin',
-      password: await hashPassword('admin123'),
-      role: Role.ADMIN,
+      password: await hash('admin123', 10),
+      role: 'ADMIN',
     },
   });
 
@@ -34,223 +35,251 @@ async function main() {
     data: {
       email: 'moderator@gamenation.com',
       username: 'moderator',
-      password: await hashPassword('mod123'),
-      role: Role.MODERATOR,
+      password: await hash('mod123', 10),
+      role: 'MODERATOR',
     },
   });
 
-  // Create regular players
-  const players = await Promise.all(
-    Array(8)
-      .fill(0)
-      .map(async (_, i) => {
-        const hashedPassword = await hashPassword('password123');
-        return prisma.user.create({
-          data: {
-            email: `player${i + 1}@gamenation.com`,
-            username: `player${i + 1}`,
-            password: hashedPassword,
-            role: Role.PLAYER,
-          },
-        });
-      })
-  );
-
-  const allUsers = [admin, moderator, ...players];
+  // Create regular users
+  const users = [];
+  for (let i = 1; i <= 5; i++) {
+    const user = await prisma.user.create({
+      data: {
+        email: `player${i}@gamenation.com`,
+        username: `player${i}`,
+        password: await hash('password123', 10),
+        role: 'PLAYER',
+      },
+    });
+    users.push(user);
+  }
 
   // Create achievement categories
   const categories = await Promise.all(
-    [
-      'MVP', 'Team Player', 'Clutch', 'Sharpshooter', 'Strategist', 'Survivor'
-    ].map(name =>
+    ['First Blood', 'Team Player', 'MVP', 'Longest Win Streak', 'Most Improved'].map((name) =>
       prisma.achievementCategory.create({
         data: { name, description: `${name} achievements` },
       })
     )
   );
 
-  // Create achievements for each user
-  const allAchievements = [];
-  for (const user of allUsers) {
-    // Regular achievements
-    const userAchievements = await Promise.all(
-      Array(3).fill(0).map(async (_, i) => {
-        const achStatus = faker.helpers.arrayElement([
-          AchievementStatus.PENDING,
-          AchievementStatus.APPROVED,
-          AchievementStatus.REJECTED
-        ]);
-        const achievement = await prisma.achievement.create({
-          data: {
-            title: `${faker.word.adjective()} ${faker.word.noun()}`,
-            description: faker.lorem.sentence(),
-            game: faker.word.noun(),
-            userId: user.id,
-            categoryId: faker.helpers.arrayElement(categories).id,
-            status: achStatus,
-            verifiedBy: (achStatus as AchievementStatus) === AchievementStatus.APPROVED || (achStatus as AchievementStatus) === AchievementStatus.REJECTED
-              ? admin.id 
-              : undefined,
-            verifiedAt: (achStatus as AchievementStatus) === AchievementStatus.APPROVED || (achStatus as AchievementStatus) === AchievementStatus.REJECTED
-              ? new Date()
-              : undefined,
-            rejectionReason: (achStatus as AchievementStatus) === AchievementStatus.REJECTED
-              ? faker.lorem.sentence()
-              : undefined,
-            createdAt: faker.date.past({ years: 0.5 }),
-          },
-        });
-        return achievement;
-      })
-    );
-    allAchievements.push(...userAchievements);
+  // Create achievements
+  const statuses: AchievementStatus[] = ['PENDING', 'APPROVED', 'REJECTED'];
+  
+  for (let i = 0; i < 20; i++) {
+    const user = users[Math.floor(Math.random() * users.length)];
+    const category = categories[Math.floor(Math.random() * categories.length)];
+    const status = statuses[Math.floor(Math.random() * statuses.length)];
+    const verifiedBy = status !== 'PENDING' ? admin.id : null;
+    const verifiedAt = status !== 'PENDING' ? new Date() : null;
+    const rejectionReason = status === 'REJECTED' ? 'Needs more evidence' : null;
+
+    await prisma.achievement.create({
+      data: {
+        title: `Achievement ${i + 1}`,
+        description: `Description for achievement ${i + 1}`,
+        game: games[Math.floor(Math.random() * games.length)],
+        userId: user.id,
+        categoryId: category.id,
+        status,
+        verifiedBy,
+        verifiedAt,
+        rejectionReason,
+      },
+    });
   }
 
+  // Get approved achievements for soft achievements
+  const approvedAchievements = await prisma.achievement.findMany({
+    where: { status: 'APPROVED' },
+    take: 5,
+  });
+
   // Create soft achievements
-  const softAchievements = await Promise.all(
-    Array(5).fill(0).map(async (_, i) => {
-      const softAchievement = await prisma.softAchievement.create({
+  const softAchievements = [];
+  for (const achievement of approvedAchievements) {
+    const softAchievement = await prisma.softAchievement.create({
+      data: {
+        title: `Soft ${achievement.title}`,
+        description: `Soft version of ${achievement.title}`,
+        startAt: new Date(),
+        endAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+        achievement: {
+          connect: { id: achievement.id }
+        },
+        User: {
+          connect: { id: users[Math.floor(Math.random() * users.length)].id }
+        }
+      },
+    });
+    softAchievements.push(softAchievement);
+  }
+
+  // Create soft nominations
+  const nominations = [];
+  for (const softAchievement of softAchievements) {
+    // Create 2-4 nominations per soft achievement
+    const numNominations = 2 + Math.floor(Math.random() * 3);
+    const selectedUsers = [...users].sort(() => 0.5 - Math.random()).slice(0, numNominations);
+
+    for (const user of selectedUsers) {
+      const nomination = await prisma.softNomination.create({
         data: {
-          title: `Soft Achievement ${i + 1}`,
-          description: faker.lorem.paragraph(),
-          startAt: new Date(),
-          endAt: faker.date.future(),
-          userId: faker.helpers.arrayElement(allUsers).id,
+          softAchievementId: softAchievement.id,
+          userId: user.id,
         },
       });
-      return softAchievement;
-    })
-  );
-
-  // Create nominations and votes for soft achievements
-  for (const softAchievement of softAchievements) {
-    const nominations = await Promise.all(
-      faker.helpers.arrayElements(allUsers, 3).map(async user => {
-        const nomination = await prisma.softNomination.create({
-          data: {
-            softAchievementId: softAchievement.id,
-            userId: user.id,
-          },
-        });
-        return nomination;
-      })
-    );
-
-    // Create votes for each nomination
-    for (const nomination of nominations) {
-      const voters = faker.helpers.arrayElements(
-        allUsers.filter(u => u.id !== nomination.userId),
-        faker.number.int({ min: 1, max: 5 })
-      );
-
-      await Promise.all(
-        voters.map(async voter =>
-          prisma.softVote.create({
-            data: {
-              userId: voter.id,
-              nominationId: nomination.id,
-            },
-          })
-        )
-      );
+      nominations.push(nomination);
     }
   }
 
-  // Create votes for approved achievements
-  const approvedAchievements = allAchievements.filter(a => a.status === AchievementStatus.APPROVED);
-  for (const achievement of approvedAchievements) {
-    const voters = faker.helpers.arrayElements(
-      allUsers.filter(u => u.id !== achievement.userId),
-      faker.number.int({ min: 1, max: 10 })
-    );
+  // Create soft votes
+  for (const nomination of nominations) {
+    // Each nomination gets 1-3 random votes from different users
+    const voters = [...users].filter(u => u.id !== nomination.userId);
+    const numVotes = 1 + Math.floor(Math.random() * 3);
+    const selectedVoters = voters.sort(() => 0.5 - Math.random()).slice(0, numVotes);
 
-    await Promise.all(
-      voters.map(async voter =>
-        prisma.vote.create({
-          data: {
-            userId: voter.id,
-            achievementId: achievement.id,
-          },
-        })
-      )
-    );
+    for (const voter of selectedVoters) {
+      await prisma.softVote.create({
+        data: {
+          userId: voter.id,
+          nominationId: nomination.id,
+        },
+      });
+    }
   }
 
-  // Create specific test achievements for easy testing
-  const testAchievements = [
-    {
-      title: 'Test Pending Achievement',
-      description: 'This achievement is pending admin review',
-      game: 'Test Game',
-      status: AchievementStatus.PENDING,
-    },
-    {
-      title: 'Test Approved Achievement',
-      description: 'This achievement has been approved',
-      game: 'Test Game',
-      status: AchievementStatus.APPROVED,
-    },
-    {
-      title: 'Test Rejected Achievement',
-      description: 'This achievement was rejected',
-      game: 'Test Game',
-      status: AchievementStatus.REJECTED,
-      rejectionReason: 'Insufficient evidence provided',
-    },
+  // Create teams
+  const teams = await Promise.all(
+    ['Alpha', 'Beta', 'Gamma', 'Delta'].map(name => 
+      prisma.team.create({
+        data: { name: `Team ${name}` }
+      })
+    )
+  );
+
+  // Create events
+  const events = [];
+  const eventTemplates = [
+    { name: 'Summer Tournament', durationDays: 3 },
+    { name: 'Winter Championship', durationDays: 5 },
+    { name: 'Spring Showdown', durationDays: 2 },
   ];
 
-  for (const testAch of testAchievements) {
-    const achievement = await prisma.achievement.create({
+  for (const template of eventTemplates) {
+    const startDate = new Date();
+    const endDate = new Date();
+    endDate.setDate(startDate.getDate() + template.durationDays);
+    
+    const event = await prisma.event.create({
       data: {
-        ...testAch,
-        userId: faker.helpers.arrayElement(players).id,
-        categoryId: faker.helpers.arrayElement(categories).id,
-        verifiedBy: testAch.status !== AchievementStatus.PENDING ? admin.id : undefined,
-        verifiedAt: testAch.status !== AchievementStatus.PENDING ? new Date() : undefined,
-        createdAt: faker.date.past({ years: 0.1 }), // ~1 month ago
+        name: template.name,
+        description: `${template.name} - Compete for glory and prizes!`,
+        startDate,
+        endDate,
+        location: 'Online',
+        userId: users[0].id, // First user is the event organizer
       },
     });
-    allAchievements.push(achievement);
+    events.push(event);
   }
 
-  // Log summary
-  console.log('✅ Seed data generated successfully!');
-  console.log(`📊 Created:`);
-  console.log(`   - ${allUsers.length} users (1 admin, 1 moderator, ${players.length} players)`);
-  console.log(`   - ${categories.length} achievement categories`);
-  console.log(`   - ${allAchievements.length} achievements`);
+  // Create player stats with events and teams
+  const playerStats = [];
   
-  // Achievement status breakdown
-  const pendingCount = allAchievements.filter(a => a.status === AchievementStatus.PENDING).length;
-  const approvedCount = allAchievements.filter(a => a.status === AchievementStatus.APPROVED).length;
-  const rejectedCount = allAchievements.filter(a => a.status === AchievementStatus.REJECTED).length;
+  for (const user of [...users, admin, moderator]) {
+    const numStats = Math.floor(Math.random() * 3) + 1;
+    const userGames = [...games].sort(() => 0.5 - Math.random()).slice(0, numStats);
+    
+    for (const game of userGames) {
+      const kills = Math.floor(Math.random() * 30);
+      const deaths = Math.floor(Math.random() * 25);
+      const assists = Math.floor(Math.random() * 20);
+      const wins = Math.floor(Math.random() * 10);
+      const losses = Math.floor(Math.random() * 10);
+      
+      // Randomly assign to an event and team (or none)
+      const hasEvent = Math.random() > 0.5;
+      const hasTeam = Math.random() > 0.5;
+      
+      const stat = await prisma.playerStat.create({
+        data: {
+          userId: user.id,
+          game,
+          kills,
+          deaths,
+          assists,
+          wins,
+          losses,
+          score: (kills * 2) + (assists) + (wins * 10),
+          eventId: hasEvent ? events[Math.floor(Math.random() * events.length)].id : undefined,
+          teamId: hasTeam ? teams[Math.floor(Math.random() * teams.length)].id : undefined,
+        },
+      });
+      playerStats.push(stat);
+    }
+  }
+
+  // Create votes on achievements
+  const votes = [];
+  const allAchievements = await prisma.achievement.findMany();
   
-  console.log(`   - ${pendingCount} pending achievements`);
-  console.log(`   - ${approvedCount} approved achievements`);
-  console.log(`   - ${rejectedCount} rejected achievements`);
-  
-  const totalVotes = await prisma.vote.count();
-  console.log(`   - ${totalVotes} votes`);
-  
-  // Soft achievements summary
-  const softAchCount = await prisma.softAchievement.count();
-  const softNominationCount = await prisma.softNomination.count();
-  const softVoteCount = await prisma.softVote.count();
-  
-  console.log(`\n🎮 Soft Achievements:`);
-  console.log(`   - ${softAchCount} soft achievements`);
-  console.log(`   - ${softNominationCount} nominations`);
-  console.log(`   - ${softVoteCount} soft votes`);
-  
-  console.log(`\n🔐 Test Accounts:`);
-  console.log(`   Admin: admin@gamenation.com / admin123`);
-  console.log(`   Moderator: moderator@gamenation.com / mod123`);
-  console.log(`   Players: player1@gamenation.com to player8@gamenation.com (password: password123)`);
-}
+  for (const user of [...users, admin, moderator]) {
+    // Each user votes on 1-3 random achievements
+    const achievementsToVote = [...allAchievements]
+      .sort(() => 0.5 - Math.random())
+      .slice(0, Math.floor(Math.random() * 3) + 1);
+    
+    for (const achievement of achievementsToVote) {
+      try {
+        const vote = await prisma.vote.create({
+          data: {
+            userId: user.id,
+            achievementId: achievement.id,
+          },
+        });
+        votes.push(vote);
+      } catch (error) {
+        // Ignore duplicate vote errors
+        if (!(error instanceof Error && error.message.includes('Unique constraint'))) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  // Update the console log to include the new entities
+  console.log(`
+    ✅ Database has been seeded successfully!
+      
+    📊 Created:
+       - ${users.length + 2} users (1 admin, 1 moderator, ${users.length} players)
+       - ${teams.length} teams
+       - ${events.length} events
+       - ${categories.length} achievement categories
+       - ${allAchievements.length} total achievements
+       - ${await prisma.achievement.count({ where: { status: 'PENDING' }})} pending achievements
+       - ${await prisma.achievement.count({ where: { status: 'APPROVED' }})} approved achievements
+       - ${await prisma.achievement.count({ where: { status: 'REJECTED' }})} rejected achievements
+       - ${votes.length} votes on achievements
+       - ${await prisma.softAchievement.count()} soft achievements
+       - ${await prisma.softNomination.count()} nominations
+       - ${await prisma.softVote.count()} soft votes
+       - ${playerStats.length} player stats across ${new Set(playerStats.map(s => s.game)).size} games
+    
+    🔐 Test Accounts:
+       Admin: admin@gamenation.com / admin123
+       Moderator: moderator@gamenation.com / mod123
+       Players: player1@gamenation.com to player5@gamenation.com (password: password123)
+    
+    ✨ Seeding complete! Ready to use the application.
+      `);
+    }
 
 main()
   .catch((e) => {
-    console.error('❌ Seed failed:', e);
+    console.error(e);
     process.exit(1);
   })
   .finally(async () => {

@@ -11,6 +11,10 @@ import authRoutes from './routes/auth.routes';
 import adminRoutes from './routes/admin.routes';
 import voteRoutes from './routes/vote.routes';
 import softAchievementRoutes from './routes/soft-achievement.routes';
+import leaderboardRoutes from './routes/leaderboard.routes';
+import teamRoutes from './routes/teams.routes';
+import eventRoutes from './routes/events.routes';
+import achievementsRoutes from './routes/achievements.routes';
 export const app = express();
 
 // Middleware
@@ -29,8 +33,21 @@ app.use("/api/admin", adminRoutes);
 //Vote routes
 app.use("/api/vote", voteRoutes);
 
+//Achievements routes
+app.use("/api/achievements", achievementsRoutes);
+
 //Soft achievement routes
 app.use("/api/soft-achievements", softAchievementRoutes);
+
+// Leaderboard routes
+app.use("/api/leaderboard", leaderboardRoutes);
+
+//Team routes
+app.use("/api/teams", teamRoutes);
+
+//Event routes
+app.use("/api/events", eventRoutes);
+
 
 // Other routes
 app.use('/api', routes);

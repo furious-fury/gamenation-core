@@ -9,7 +9,12 @@ const JWT_SECRET = process.env.JWT_SECRET!;
 
 // Custom interface for authenticated requests
 interface AuthRequest extends Request {
-  user?: { userId: string; role: string };
+  user?: {
+    id: string;
+    email: string;
+    username: string;
+    role: string;
+  };
 }
 
 export const register = async (req: Request, res: Response): Promise<void> => {
@@ -46,12 +51,29 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       },
     });
 
-    const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: "7d" });
-    res.status(201).json({ token });
+    const token = jwt.sign(
+      { 
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        role: user.role 
+      }, 
+      JWT_SECRET, 
+      { expiresIn: "7d" }
+    );
+    
+    res.status(201).json({ 
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        role: user.role
+      } 
+    });
   } catch (error) {
-    console.error("Error creating user:", error);
-    res.status(500).json({ message: "Failed to create user" });
-    return;
+    console.error('Registration error:', error);
+    res.status(500).json({ message: 'Registration failed' });
   }
 };
 
@@ -64,68 +86,100 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
   const { email, password } = parsed.data;
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !(await bcrypt.compare(password, user.password))) {
-    res.status(401).json({ message: "Invalid credentials" });
-    return;
-  }
+  try {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      res.status(401).json({ message: "Invalid credentials" });
+      return;
+    }
 
-  const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: "7d" });
-  res.json({ token });
+    const valid = await bcrypt.compare(password, user.password);
+    if (!valid) {
+      res.status(401).json({ message: "Invalid credentials" });
+      return;
+    }
+
+    const token = jwt.sign(
+      { 
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        role: user.role 
+      }, 
+      JWT_SECRET, 
+      { expiresIn: "7d" }
+    );
+
+    res.json({ 
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ message: 'Login failed' });
+  }
 };
 
 export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
-  // req.user is available after requireAuth middleware
-  const userId = req.user?.userId;
-  if (!userId) {
-    res.status(401).json({ message: "Unauthorized" });
+  if (!req.user) {
+    res.status(401).json({ message: 'Not authenticated' });
     return;
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, email: true, username: true, role: true },
-  });
-  
-  if (!user) {
-    res.status(404).json({ message: "User not found" });
-    return;
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        role: true,
+        // Add any other fields you want to return
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({ message: 'User not found' });
+      return;
+    }
+
+    res.json(user);
+  } catch (error) {
+    console.error('Get me error:', error);
+    res.status(500).json({ message: 'Failed to fetch user' });
   }
-  
-  res.json(user);
 };
 
 // Simple logout endpoint (client-side token removal)
 export const logout = async (req: Request, res: Response): Promise<void> => {
-  // Since JWT tokens are stateless, we just send a success response
-  // The client should remove the token from storage
-  res.json({ 
-    message: "Logged out successfully",
-    instructions: "Please remove the token from your client storage"
-  });
+  // Client should remove the token from localStorage/sessionStorage
+  res.json({ message: 'Logged out successfully' });
 };
 
 // Advanced logout with token blacklisting (optional)
 export const logoutWithBlacklist = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      res.status(401).json({ message: 'No token provided' });
-      return;
-    }
+  if (!req.user) {
+    res.status(401).json({ message: 'Not authenticated' });
+    return;
+  }
 
-    const token = authHeader.split(' ')[1];
+  try {
+    // Add token to blacklist (you need a blacklist table in your DB)
+    // This is a simplified example
+    const token = req.headers.authorization?.split(' ')[1];
+    if (token) {
+      // In a real app, you would store this in a database
+      // await prisma.blacklistedToken.create({
+      //   data: { token, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }
+      // });
+    }
     
-    // In a production app, you would store blacklisted tokens in Redis or database
-    // For now, we'll just acknowledge the logout
-    
-    // TODO: Add token to blacklist in Redis/Database
-    // await redis.set(`blacklist_${token}`, 'true', 'EX', tokenExpirationTime);
-    
-    res.json({ 
-      message: "Logged out successfully",
-      note: "Token has been invalidated"
-    });
+    res.json({ message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout error:', error);
     res.status(500).json({ message: 'Logout failed' });

@@ -1,14 +1,16 @@
 # GameNation Core Backend
 
-A TypeScript-based backend service for GameNation, built with Express.js and Prisma ORM, featuring achievement tracking, user authentication, and role-based access control.
+A TypeScript-based backend service for GameNation, built with Express.js and Prisma ORM, featuring achievement tracking, user authentication, leaderboards, and role-based access control.
 
 ## 🚀 Features
 
 - **User Authentication** - JWT-based authentication with role-based access
-- **Achievement System** - Submit, view, and manage gaming achievements
-- **Voting System** - Vote for your favorite achievements
+- **Achievement System** - Submit, view, and manage gaming achievements with status tracking (PENDING/APPROVED/REJECTED)
+- **Voting System** - Vote for your favorite achievements and nominations
+- **Leaderboards** - Global, game-specific, event-based, and team leaderboards
+- **Events & Teams** - Organize gaming events and team competitions
 - **Admin Dashboard** - Manage users, achievements, and moderation
-- **RESTful API** - Clean, consistent API design
+- **RESTful API** - Clean, consistent API design with proper security
 
 ## 🛠 Tech Stack
 
@@ -16,7 +18,7 @@ A TypeScript-based backend service for GameNation, built with Express.js and Pri
 - **Framework**: Express.js
 - **Database**: PostgreSQL (via Supabase)
 - **ORM**: Prisma
-- **Authentication**: JWT
+- **Authentication**: JWT with bcrypt
 - **Validation**: Zod
 - **Testing**: Jest
 
@@ -27,14 +29,20 @@ backend/
 ├── src/
 │   ├── config/               # Environment config
 │   ├── controllers/          # Route logic
+│   │   ├── auth.controller.ts
+│   │   ├── achievement.controller.ts
+│   │   ├── leaderboard.controller.ts
+│   │   └── admin.controller.ts
 │   ├── middlewares/          # Error & auth middleware
 │   ├── models/               # Prisma client setup
 │   ├── routes/               # Route definitions
 │   ├── services/             # Business logic
-│   ├── utils/                # Helper functions
-│   └── validators/           # Zod schemas
-├── prisma/                   # Prisma schema + seed
-├── tests/                    # Backend tests
+│   └── utils/                # Helper functions
+├── prisma/                   
+│   ├── migrations/           # Database migrations
+│   ├── schema.prisma         # Database schema
+│   └── seed.ts               # Seed data
+├── tests/                    # Test suites
 ├── .env
 ├── .env.example
 ├── package.json
@@ -45,11 +53,26 @@ backend/
 ## 🧪 Scripts
 
 ```bash
-npm install     # Install dependencies
-npm run dev     # Start development server
-npm run build   # Compile TypeScript
-npm run test    # Run tests
-npm run seed    # Seed database with test data
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+
+# Build for production
+npm run build
+
+# Run tests
+npm test
+
+# Reset and seed database
+npx prisma migrate reset
+
+# Generate Prisma client
+npx prisma generate
+
+# Run database migrations
+npx prisma migrate dev
 ```
 
 ## 🌐 API Endpoints
@@ -67,37 +90,52 @@ npm run seed    # Seed database with test data
 - `POST /api/achievements` - Submit new achievement (requires auth)
 - `PUT /api/achievements/:id` - Update achievement (owner or admin)
 
+### 🏅 Leaderboards
+
+- `GET /api/leaderboard/global` - Global leaderboard across all games
+- `GET /api/leaderboard/game/:game` - Leaderboard for specific game
+- `GET /api/leaderboard/event/:eventId` - Leaderboard for specific event
+- `GET /api/leaderboard/team/:teamId` - Leaderboard for specific team
+
+### 🏆 Soft Achievements
+
+- `GET /api/soft-achievements` - List all soft achievements
+- `POST /api/soft-achievements` - Create new soft achievement
+- `GET /api/soft-achievements/nominations` - List all nominations
+- `POST /api/soft-achievements/nominations` - Nominate for soft achievement
+
 ### 🗳 Voting
 
-- `POST /api/vote/cast` - Cast a vote for a nomination (requires auth)
-- `GET /api/vote/votes/count/:nominationId` - Get vote count for a nomination
+- `POST /api/vote` - Cast a vote for an achievement (requires auth)
+- `POST /api/soft-vote` - Cast a vote for a nomination (requires auth)
 
-### � Admin Endpoints (require admin role)
+### 👑 Admin Endpoints (require admin role)
 
 - `GET /api/admin/stats` - Get system statistics
 - `GET /api/admin/achievements` - List all achievements (admin view)
 - `GET /api/admin/achievements/pending` - List pending achievements
 - `PUT /api/admin/achievements/:id/approve` - Approve achievement
-- `PUT /api/admin/achievements/:id/reject` - Reject achievement
-
-### 🏅 Soft Achievements
-
-- `GET /api/soft-achievements/nominations` - List all nominations
-- `GET /api/soft-achievements/nominations/:id` - Get nomination details
+- `PUT /api/admin/achievements/:id/reject` - Reject achievement with reason
 
 ## 🔐 User Roles
 
-- **Player** - Default role, can submit and view achievements
+- **Player** - Default role, can submit and view achievements, vote, and participate in events
 - **Moderator** - Can approve/reject achievements, moderate content
-- **Admin** - Full system access, user management
+- **Admin** - Full system access, user management, and admin dashboard
 
 ## ⚙️ Environment Setup
 
 1. Copy `.env.example` to `.env`
 2. Update the environment variables:
    ```
+   # Database
    DATABASE_URL="postgresql://..."
-   JWT_SECRET="your_jwt_secret"
+   
+   # JWT
+   JWT_SECRET="your_secure_jwt_secret"
+   JWT_EXPIRES_IN="7d"
+   
+   # Server
    PORT=5000
    NODE_ENV="development"
    ```
@@ -107,26 +145,45 @@ npm run seed    # Seed database with test data
    npm install
    ```
 
-4. Run database migrations:
+4. Set up the database:
    ```bash
-   npx prisma migrate dev
+   npx prisma migrate dev --name init
+   npx prisma generate
+   npx prisma db seed
    ```
 
-5. Seed the database (optional):
-   ```bash
-   npm run seed
-   ```
-
-6. Start the development server:
+5. Start the development server:
    ```bash
    npm run dev
    ```
 
 ## 🧪 Testing
 
-Run tests with:
+Run the test suite:
 ```bash
 npm test
 ```
 
-Made with 💚 by the dev(fury)
+## 🔄 Database Management
+
+- Generate migrations after schema changes:
+  ```bash
+  npx prisma migrate dev --name your_migration_name
+  ```
+
+- Reset and reseed the database:
+  ```bash
+  npx prisma migrate reset
+  ```
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a new Pull Request
+
+## 📝 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
