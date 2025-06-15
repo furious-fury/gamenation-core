@@ -38,10 +38,20 @@ export function getAchievementById(id: string) {
   });
 }
 
-export function listAchievements() {
+export function listAchievements(filters: {
+  game?: string;
+  categoryId?: string;
+  userId?: string;
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+} = {}) {
+  const { game, categoryId, userId, status = 'APPROVED' } = filters;
+  
   return prisma.achievement.findMany({ 
     where: {
-      status: 'APPROVED' // Only show approved achievements in public list
+      status,
+      ...(game && { game: { contains: game, mode: 'insensitive' } }),
+      ...(categoryId && { categoryId }),
+      ...(userId && { userId })
     },
     orderBy: { createdAt: 'desc' },
     include: {
@@ -49,13 +59,9 @@ export function listAchievements() {
       user: {
         select: { id: true, username: true, email: true }
       },
-      votes: {
-        include: {
-          user: {
-            select: { username: true }
-          }
-        }
-      },
+      _count: {
+        select: { votes: true }
+      }
     }
   });
 }

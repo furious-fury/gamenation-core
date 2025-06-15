@@ -9,7 +9,6 @@ import { errorHandler } from './middlewares/errorHandler';
 //routes import
 import authRoutes from './routes/auth.routes';
 import adminRoutes from './routes/admin.routes';
-import voteRoutes from './routes/vote.routes';
 import softAchievementRoutes from './routes/soft-achievement.routes';
 import leaderboardRoutes from './routes/leaderboard.routes';
 import teamRoutes from './routes/teams.routes';
@@ -29,9 +28,6 @@ app.use("/api/auth", authRoutes);
 
 // Admin routes
 app.use("/api/admin", adminRoutes);
-
-//Vote routes
-app.use("/api/vote", voteRoutes);
 
 //Achievements routes
 app.use("/api/achievements", achievementsRoutes);

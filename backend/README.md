@@ -1,12 +1,11 @@
 # GameNation Core Backend
 
-A TypeScript-based backend service for GameNation, built with Express.js and Prisma ORM, featuring achievement tracking, user authentication, leaderboards, and role-based access control.
+A TypeScript-based backend service for GameNation, built with Express.js and Prisma ORM, featuring achievement tracking, user authentication, and leaderboards with role-based access control.
 
 ## 🚀 Features
 
 - **User Authentication** - JWT-based authentication with role-based access
 - **Achievement System** - Submit, view, and manage gaming achievements with status tracking (PENDING/APPROVED/REJECTED)
-- **Voting System** - Vote for your favorite achievements and nominations
 - **Leaderboards** - Global, game-specific, event-based, and team leaderboards
 - **Events & Teams** - Organize gaming events and team competitions
 - **Admin Dashboard** - Manage users, achievements, and moderation
@@ -100,14 +99,9 @@ npx prisma migrate dev
 ### 🏆 Soft Achievements
 
 - `GET /api/soft-achievements` - List all soft achievements
-- `POST /api/soft-achievements` - Create new soft achievement
+- `POST /api/soft-achievements` - Create new soft achievement (admin only)
 - `GET /api/soft-achievements/nominations` - List all nominations
-- `POST /api/soft-achievements/nominations` - Nominate for soft achievement
-
-### 🗳 Voting
-
-- `POST /api/vote` - Cast a vote for an achievement (requires auth)
-- `POST /api/soft-vote` - Cast a vote for a nomination (requires auth)
+- `POST /api/soft-achievements/nominations` - Nominate for soft achievement (admin/moderator only)
 
 ### 👑 Admin Endpoints (require admin role)
 
@@ -119,8 +113,8 @@ npx prisma migrate dev
 
 ## 🔐 User Roles
 
-- **Player** - Default role, can submit and view achievements, vote, and participate in events
-- **Moderator** - Can approve/reject achievements, moderate content
+- **Player** - Default role, can view and submit achievements, participate in events
+- **Moderator** - Can manage soft achievements and nominations
 - **Admin** - Full system access, user management, and admin dashboard
 
 ## ⚙️ Environment Setup
@@ -176,14 +170,26 @@ npm test
   npx prisma migrate reset
   ```
 
-## 🤝 Contributing
+## 🧠 System Design Overview
 
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a new Pull Request
+### Achievement System
 
-## 📝 License
+GameNation features a robust achievement system with the following key components:
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- **Achievement**: Permanent, verified player accomplishments that appear on user profiles
+- **Soft Achievement**: Temporary or event-based recognitions managed by admins
+- **Nominations**: Admin/moderator submitted candidates for soft achievements
+
+### User Roles & Permissions
+
+- **Players**: Can view achievements and participate in events
+- **Moderators**: Can manage soft achievements and nominations
+- **Admins**: Full system access including user management and system configuration
+
+### Data Flow
+
+1. Players submit achievements for verification
+2. Admins review and approve/reject submissions
+3. Approved achievements are displayed on user profiles
+4. Admins can create special events and soft achievements
+5. System generates and updates leaderboards based on achievements

@@ -44,7 +44,21 @@ export async function listAllAchievements(
   next: NextFunction
 ): Promise<void> {
   try {
-    const achievements = await listAchievements();
+    const { game, categoryId, userId, status } = req.query;
+    
+    // Allow status filtering for all authenticated users
+    let statusFilter: 'APPROVED' | 'PENDING' | 'REJECTED' | undefined;
+    if (status === 'PENDING' || status === 'APPROVED' || status === 'REJECTED') {
+      statusFilter = status;
+    }
+
+    const achievements = await listAchievements({
+      game: game as string,
+      categoryId: categoryId as string,
+      userId: userId as string,
+      status: statusFilter
+    });
+    
     res.json(achievements);
   } catch (err) {
     next(err);
