@@ -2,12 +2,15 @@
 import { Router, Response, NextFunction } from "express";
 import { requireAuth } from "../middlewares/requireAuth";
 import { prisma } from "../lib/prisma";
-import { AuthRequest } from "../types/AuthRequest";
+import { AuthRequest } from "../@types/AuthRequest";
 
 const router = Router();
 
+// Protect all soft achievement routes
+router.use(requireAuth);
+
 // Get all nominations (viewable by all authenticated users)
-router.get("/nominations", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.get("/nominations", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const nominations = await prisma.softNomination.findMany({
       include: {
@@ -29,7 +32,7 @@ router.get("/nominations", requireAuth, async (req: AuthRequest, res: Response, 
 });
 
 // Create a new nomination
-router.post("/nominations", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.post("/nominations", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { softAchievementId, userId } = req.body;
     
@@ -98,7 +101,7 @@ router.post("/nominations", requireAuth, async (req: AuthRequest, res: Response,
 });
 
 // Get a single soft nomination by ID
-router.get("/nominations/:id", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.get("/nominations/:id", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
     const softNomination = await prisma.softNomination.findUnique({
@@ -126,7 +129,7 @@ router.get("/nominations/:id", requireAuth, async (req: AuthRequest, res: Respon
 });
 
 // Get all soft achievements
-router.get("/", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const softAchievements = await prisma.softAchievement.findMany({
       include: {
@@ -144,7 +147,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res: Response, next: NextF
 });
 
 // Create a new soft achievement
-router.post("/", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.post("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     // Check if user is admin/moderator
     if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MODERATOR') {
@@ -188,7 +191,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res: Response, next: Next
 });
 
 // Get a single soft achievement by ID
-router.get("/:id", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.get("/:id", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
     const softAchievement = await prisma.softAchievement.findUnique({

@@ -25,5 +25,13 @@
     "node_modules",
     "dist",
     "tests"
+  ],
+  "types": [
+    "node",
+    "express"
+  ],
+  "typesRoots": [
+    "./node_modules/@types",
+    "./src/types"
   ]
 }

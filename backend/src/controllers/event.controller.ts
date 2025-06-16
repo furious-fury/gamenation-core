@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
-import { AuthRequest } from '../types/AuthRequest';
+import { AuthRequest } from '../@types/AuthRequest';
 
 // Get all events
 export const getEvents = async (req: Request, res: Response, next: NextFunction) => {

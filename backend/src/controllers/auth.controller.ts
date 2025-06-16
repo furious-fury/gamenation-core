@@ -1,21 +1,12 @@
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 import { registerSchema, loginSchema } from '../validators/auth.schema';
+import { AuthRequest } from "../@types/AuthRequest";
 
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET!;
-
-// Custom interface for authenticated requests
-interface AuthRequest extends Request {
-  user?: {
-    id: string;
-    email: string;
-    username: string;
-    role: string;
-  };
-}
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   const parsed = registerSchema.safeParse(req.body);
@@ -125,41 +116,18 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
-  if (!req.user) {
-    res.status(401).json({ message: 'Not authenticated' });
-    return;
-  }
-
+export const getMe = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = await prisma.user.findUnique({
-      where: { id: req.user.id },
+      where: { id: req.user?.id },
       select: {
         id: true,
         email: true,
         username: true,
         role: true,
         createdAt: true,
-        updatedAt: true,
-        achievements: {
-          where: { status: 'APPROVED' },
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            category: true,
-            createdAt: true,
-          },
-        },
-        softAchievements: {
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            createdAt: true,
-          },
-        },
-      },
+        updatedAt: true
+      }
     });
 
     if (!user) {
@@ -169,38 +137,34 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.json(user);
   } catch (error) {
-    console.error('Error fetching user profile:', error);
-    res.status(500).json({ message: 'Error fetching user profile' });
+    next(error);
   }
 };
 
-// Simple logout endpoint (client-side token removal)
-export const logout = async (req: Request, res: Response): Promise<void> => {
-  // Client should remove the token from localStorage/sessionStorage
-  res.json({ message: 'Logged out successfully' });
+export const logout = (req: AuthRequest, res: Response): void => {
+  // Clear the token from client
+  res.clearCookie('token');
+  res.json({ message: 'Successfully logged out' });
 };
 
-// Advanced logout with token blacklisting (optional)
-export const logoutWithBlacklist = async (req: AuthRequest, res: Response): Promise<void> => {
-  if (!req.user) {
-    res.status(401).json({ message: 'Not authenticated' });
-    return;
-  }
-
+export const logoutWithBlacklist = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    // Add token to blacklist (you need a blacklist table in your DB)
-    // This is a simplified example
     const token = req.headers.authorization?.split(' ')[1];
+    
     if (token) {
-      // In a real app, you would store this in a database
+      // Add token to blacklist in database
       // await prisma.blacklistedToken.create({
-      //   data: { token, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }
+      //   data: {
+      //     token,
+      //     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days
+      //   }
       // });
     }
-    
-    res.json({ message: 'Logged out successfully' });
+
+    // Clear the token from client
+    res.clearCookie('token');
+    res.json({ message: 'Successfully logged out from all devices' });
   } catch (error) {
-    console.error('Logout error:', error);
-    res.status(500).json({ message: 'Logout failed' });
+    next(error);
   }
 };

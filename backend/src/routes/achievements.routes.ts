@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireAuth } from '../middlewares/requireAuth';
 import {
   submitAchievement,
   getAchievement,
@@ -6,6 +7,9 @@ import {
 } from '../controllers/achievements.controller';
 
 const router = Router();
+
+//Protect all achievement routes
+router.use(requireAuth);
 
 router.post('/submit', submitAchievement);
 router.get('/', listAllAchievements);

@@ -1,107 +1,78 @@
-import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET!;
-
-// Custom interface for authenticated requests
-interface AuthRequest extends Request {
-  user?: {
-    id: string;
-    email: string;
-    username: string;
-    role: string;
-  };
-}
-
-interface JwtPayload {
-  id: string;
-  email: string;
-  username: string;
-  role: string;
-  iat?: number;
-  exp?: number;
-}
+// src/middlewares/admin.middleware.ts
+import { Response, NextFunction } from 'express';
+import { prisma } from '../lib/prisma';
+import { AuthRequest } from '../@types/AuthRequest';
 
 export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      res.status(401).json({ message: 'Authorization token required' });
+    console.log('Admin Middleware - User:', req.user);
+    
+    if (!req.user) {
+      console.error('No user in request - check requireAuth middleware');
+      res.status(401).json({ message: 'Authentication required' });
       return;
     }
 
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
-    
-    // Get user from database to ensure role is current
+    // Get fresh user data from DB to ensure role is current
     const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: { 
-        id: true, 
-        email: true,
-        username: true,
-        role: true 
-      }
+      where: { id: req.user.id },
+      select: { role: true }
     });
 
+    console.log('DB User Role:', user?.role);
+
     if (!user) {
+      console.error('User not found in database');
       res.status(401).json({ message: 'User not found' });
       return;
     }
 
     if (user.role !== 'ADMIN' && user.role !== 'MODERATOR') {
-      res.status(403).json({ message: 'Insufficient permissions' });
+      console.error('Insufficient permissions for user:', req.user.id);
+      res.status(403).json({ message: 'Admin or moderator access required' });
       return;
     }
 
-    // Set user on request object
-    req.user = user;
     next();
   } catch (error) {
     console.error('Admin middleware error:', error);
-    res.status(401).json({ message: 'Invalid or expired token' });
+    res.status(500).json({ message: 'Server error' });
   }
 };
 
 export const requireStrictAdmin = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      res.status(401).json({ message: 'Authorization token required' });
+    console.log('Strict Admin Middleware - User:', req.user);
+    
+    if (!req.user) {
+      console.error('No user in request - check requireAuth middleware');
+      res.status(401).json({ message: 'Authentication required' });
       return;
     }
 
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
-    
-    // Get user from database to ensure role is current
+    // Get fresh user data from DB to ensure role is current
     const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: { 
-        id: true, 
-        email: true,
-        username: true,
-        role: true 
-      }
+      where: { id: req.user.id },
+      select: { role: true }
     });
 
+    console.log('DB User Role (Strict):', user?.role);
+
     if (!user) {
+      console.error('User not found in database');
       res.status(401).json({ message: 'User not found' });
       return;
     }
 
     if (user.role !== 'ADMIN') {
+      console.error('Insufficient permissions for user:', req.user.id);
       res.status(403).json({ message: 'Admin access required' });
       return;
     }
 
-    // Set user on request object
-    req.user = user;
     next();
   } catch (error) {
     console.error('Strict admin middleware error:', error);
-    res.status(401).json({ message: 'Invalid or expired token' });
+    res.status(500).json({ message: 'Server error' });
   }
 };

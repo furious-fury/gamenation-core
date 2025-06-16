@@ -1,10 +1,10 @@
 // backend/src/app.ts
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import morgan from 'morgan';
 import cors from 'cors';
 import helmet from 'helmet';
-import routes from './routes'; // This will export a combined router
 import { errorHandler } from './middlewares/errorHandler';
+import { requireAuth } from './middlewares/requireAuth';
 
 //routes import
 import authRoutes from './routes/auth.routes';
@@ -16,44 +16,97 @@ import eventRoutes from './routes/event.routes';
 import adminEventRoutes from './routes/admin/event.routes';
 import achievementsRoutes from './routes/achievements.routes';
 
+//initialize app
 export const app = express();
+
+// CORS configuration
+const corsOptions = {
+  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept']
+};
 
 // Middleware
 app.use(helmet());
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(morgan('dev'));
 app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+app.use(express.urlencoded({ extended: true }));
 
-// Auth routes
-app.use("/api/auth", authRoutes);
-
-// Admin routes
-app.use("/api/admin", adminRoutes);
-app.use("/api/admin/events", adminEventRoutes);
-
-// Other feature routes
-app.use("/api/achievements", achievementsRoutes);
-app.use("/api/soft-achievements", softAchievementRoutes);
-app.use("/api/leaderboard", leaderboardRoutes);
-app.use("/api/teams", teamRoutes);
-app.use("/api/events", eventRoutes);
-
-// General catch-all route should be last
-app.use('/api', routes);
-
-// Health check route
-app.get('/', (_req, res) => {
-  res.json({ message: 'Welcome to GameNationAfrica API' });
+// Debug middleware to log all requests
+app.use((req: Request, res: Response, next: NextFunction) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+  console.log('Headers:', req.headers);
+  next();
 });
 
-// 404 handler
-app.use((req: Request, res: Response) => {
-  res.status(404).json({ 
-    message: 'Route not found',
-    path: req.path,
-    method: req.method
+// Health check route (static route)
+app.get('/', (_req, res) => {
+  res.json({ 
+    message: 'Welcome to GameNationAfrica API',
+    version: '1.0.0',
+    status: 'operational',
+    documentation: '/api'
   });
+});
+
+// API documentation route (static route)
+app.get('/api', (_req, res) => {
+  res.json({
+    message: 'GameNationAfrica API',
+    documentation: 'Available endpoints:',
+    endpoints: {
+      auth: {
+        login: 'POST /api/auth/login',
+        register: 'POST /api/auth/register',
+        me: 'GET /api/auth/me'
+      },
+      achievements: 'GET /api/achievements',
+      events: 'GET /api/events',
+      leaderboard: 'GET /api/leaderboard',
+      teams: 'GET /api/teams',
+      admin: {
+        achievements: 'GET /api/admin/achievements',
+        events: 'POST|PUT|DELETE /api/admin/events',
+        stats: 'GET /api/admin/stats',
+        users: 'GET /api/admin/users'
+      }
+    },
+    note: 'Some endpoints may require authentication'
+  });
+});
+
+// Auth routes (public)
+app.use('/api/auth', authRoutes);
+
+// Apply requireAuth middleware to all admin routes
+app.use('/api/admin', (req, res, next) => {
+  console.log('Applying requireAuth to:', req.originalUrl);
+  requireAuth(req, res, (err?: any) => {
+    if (err) {
+      console.error('Auth error:', err);
+      return res.status(401).json({ message: 'Authentication failed' });
+    }
+    console.log('User authenticated:', (req as any).user);
+    next();
+  });
+});
+
+// Admin routes (protected by requireAuth)
+app.use('/api/admin', adminRoutes);
+app.use('/api/admin/events', adminEventRoutes);
+
+// Other feature routes (protected)
+app.use('/api/achievements', requireAuth, achievementsRoutes);
+app.use('/api/soft-achievements', requireAuth, softAchievementRoutes);
+app.use('/api/leaderboard', requireAuth, leaderboardRoutes);
+app.use('/api/teams', requireAuth, teamRoutes);
+app.use('/api/events', requireAuth, eventRoutes);
+
+// 404 handler for all routes
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({ message: 'Not Found' });
 });
 
 // Global error handler

@@ -9,6 +9,7 @@ A TypeScript-based backend service for GameNation, built with Express.js and Pri
 - **Leaderboards** - Global, game-specific, event-based, and team leaderboards
 - **Events & Teams** - Organize gaming events and team competitions
 - **Admin Dashboard** - Manage users, achievements, and moderation
+- **Email Notifications** - Automated emails for user management actions
 - **RESTful API** - Clean, consistent API design with proper security
 
 ## 🛠 Tech Stack
@@ -18,6 +19,7 @@ A TypeScript-based backend service for GameNation, built with Express.js and Pri
 - **Database**: PostgreSQL (via Supabase)
 - **ORM**: Prisma
 - **Authentication**: JWT with bcrypt
+- **Email**: Nodemailer with Ethereal for development
 - **Validation**: Zod
 - **Testing**: Jest
 
@@ -115,21 +117,34 @@ npx prisma migrate dev
 
 ### 👑 Admin Endpoints (require admin role)
 
+#### User Management
+- `GET /api/admin/users` - List all users (Strict Admin only)
+- `PUT /api/admin/users/:id/role` - Update user role (Strict Admin only)
+- `DELETE /api/admin/users/:id` - Delete user with email notification (Strict Admin only)
+
+#### Achievement Management
 - `GET /api/admin/stats` - Get system statistics
 - `GET /api/admin/achievements` - List all achievements (admin view)
-- `POST /api/admin/events` - Create new event (admin/moderator)
-- `PUT /api/admin/events/:id` - Update event details (admin/moderator)
-- `DELETE /api/admin/events/:id` - Delete event and related player stats (admin/moderator)
-- `GET /api/admin/soft-achievements` - List all soft achievements (admin view)
-- `GET /api/admin/soft-achievements/nominations` - List all nominations (admin view)
+- `GET /api/admin/achievements/pending` - List pending achievements for review
 - `PUT /api/admin/achievements/:id/approve` - Approve achievement
 - `PUT /api/admin/achievements/:id/reject` - Reject achievement with reason
 - `PUT /api/admin/achievements/:id` - Update achievement (admin)
-- `PUT /api/admin/soft-achievements/nominations/:id` - Update nomination (admin)
 - `DELETE /api/admin/achievements/:id` - Delete achievement (admin)
-- `DELETE /api/admin/soft-achievements/nominations/:id` - Delete nomination (admin)
+
+#### Soft Achievement Management
+- `GET /api/admin/soft-achievements` - List all soft achievements (admin view)
 - `PUT /api/admin/soft-achievements/:id` - Update soft achievement (admin)
 - `DELETE /api/admin/soft-achievements/:id` - Delete soft achievement (admin)
+
+#### Nomination Management
+- `GET /api/admin/soft-achievements/nominations` - List all nominations (admin view)
+- `PUT /api/admin/soft-achievements/nominations/:id` - Update nomination (admin)
+- `DELETE /api/admin/soft-achievements/nominations/:id` - Delete nomination (admin)
+
+#### Event Management
+- `POST /api/admin/events` - Create new event (admin/moderator)
+- `PUT /api/admin/events/:id` - Update event details (admin/moderator)
+- `DELETE /api/admin/events/:id` - Delete event and related player stats (admin/moderator)
 
 ## 🔐 User Roles
 
@@ -152,6 +167,14 @@ npx prisma migrate dev
    # Server
    PORT=5000
    NODE_ENV="development"
+   
+   # Email Configuration
+   SMTP_HOST=smtp.example.com
+   SMTP_PORT=587
+   SMTP_SECURE=false  # true for 465, false for other ports
+   SMTP_USER=your-email@example.com
+   SMTP_PASS=your-email-password
+   EMAIL_FROM=noreply@yourdomain.com
    ```
 
 3. Install dependencies:

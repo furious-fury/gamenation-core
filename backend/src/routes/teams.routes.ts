@@ -1,12 +1,15 @@
-import { Router, Request, Response, NextFunction } from "express";
+import { Router, Response, NextFunction } from "express";
 import { requireAuth } from "../middlewares/requireAuth";
 import { prisma } from "../lib/prisma";
-import { AuthRequest } from "../types/AuthRequest";
+import { AuthRequest } from "../@types/AuthRequest";
 
 const router = Router();
 
+// Protect all team routes
+router.use(requireAuth);
+
 // Get all teams
-router.get("/", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const teams = await prisma.team.findMany({
         select: {
@@ -23,7 +26,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res: Response, next: NextF
   });
   
   // Create a new team
-  router.post("/", requireAuth, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  router.post("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { name } = req.body;
       

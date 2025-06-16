@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AchievementStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { sendAccountDeletionEmail } from '../services/email.service';
 
 // Custom interface for authenticated requests
 interface AuthRequest extends Request {
@@ -575,5 +576,164 @@ export const deleteAchievement = async (req: AuthRequest, res: Response): Promis
   } catch (error) {
     console.error('Error deleting achievement:', error);
     res.status(500).json({ message: 'Failed to delete achievement' });
+  }
+};
+
+// Get all users (strict admin only)
+export const getAllUsers = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const users = await prisma.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        role: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            achievements: true,
+            votes: true,
+            softAchievements: true
+          }
+        }
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    });
+
+    res.json({
+      success: true,
+      count: users.length,
+      data: users
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update user role (strict admin only)
+export const updateUserRole = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  const { id } = req.params;
+  const { role } = req.body;
+
+  // Validate role
+  if (!['ADMIN', 'MODERATOR', 'PLAYER'].includes(role)) {
+    res.status(400).json({
+      success: false,
+      message: 'Invalid role. Must be one of: ADMIN, MODERATOR, PLAYER'
+    });
+    return;
+  }
+
+  try {
+    // Check if user exists
+    const user = await prisma.user.findUnique({
+      where: { id }
+    });
+
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+      return;
+    }
+
+    // Prevent demoting the last admin
+    if (user.role === 'ADMIN' && role !== 'ADMIN') {
+      const adminCount = await prisma.user.count({
+        where: { role: 'ADMIN' }
+      });
+
+      if (adminCount <= 1) {
+        res.status(400).json({
+          success: false,
+          message: 'Cannot demote the last admin. Please promote another admin first.'
+        });
+        return;
+      }
+    }
+
+    // Update user role
+    const updatedUser = await prisma.user.update({
+      where: { id },
+      data: { role },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        role: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    });
+
+    res.json({
+      success: true,
+      message: 'User role updated successfully',
+      data: updatedUser
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete a user (strict admin only)
+ * Sends an email notification to the user about the account deletion
+ */
+export const deleteUser = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  const { id } = req.params;
+  const { reason = 'Violation of terms of service' } = req.body;
+
+  try {
+    // Prevent deleting self
+    if (req.user?.id === id) {
+      res.status(400).json({ message: 'You cannot delete your own account' });
+      return;
+    }
+
+    // Find the user first to get their email
+    const userToDelete = await prisma.user.findUnique({
+      where: { id },
+      select: { email: true, role: true }
+    });
+
+    if (!userToDelete) {
+      res.status(404).json({ message: 'User not found' });
+      return;
+    }
+
+    // Prevent deleting other admins unless you're a super admin
+    if (userToDelete.role === 'ADMIN' && req.user?.role !== 'SUPER_ADMIN') {
+      res.status(403).json({ message: 'Only super admins can delete other admin accounts' });
+      return;
+    }
+
+    // Delete the user and all their data (cascading deletes are handled by Prisma)
+    await prisma.$transaction([
+      // Add any additional cleanup queries here if needed
+      prisma.user.delete({
+        where: { id },
+      }),
+    ]);
+
+    // Send deletion email
+    try {
+      await sendAccountDeletionEmail(userToDelete.email, reason);
+    } catch (emailError) {
+      console.error('Failed to send deletion email:', emailError);
+      // Don't fail the request if email fails
+    }
+
+    res.status(200).json({ 
+      message: 'User deleted successfully',
+      userId: id 
+    });
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    next(error);
   }
 };

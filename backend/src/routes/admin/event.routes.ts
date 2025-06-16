@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import { createEvent, updateEvent, deleteEvent } from '../../controllers/event.controller';
-import { requireRole } from '../../middlewares/requireRole';
+import { requireAdmin } from '../../middlewares/admin.middleware';
 
 const router = Router();
 
-// Admin event management routes - require admin authentication
-router.post('/', requireRole(['ADMIN', 'MODERATOR']), createEvent);
-router.put('/:id', requireRole(['ADMIN', 'MODERATOR']), updateEvent);
-router.delete('/:id', requireRole(['ADMIN', 'MODERATOR']), deleteEvent);
+// Apply requireAdmin to all admin event routes
+router.use(requireAdmin);
+
+// Admin event management routes - require admin/mod role
+router.post('/', createEvent);
+router.put('/:id', updateEvent);
+router.delete('/:id', deleteEvent);
 
 export default router;

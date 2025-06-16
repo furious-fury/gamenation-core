@@ -1,5 +1,6 @@
 // src/types/express.d.ts
 import { User } from '@prisma/client';
+import { JwtPayload } from './JwtPayload';
 
 declare global {
   namespace Express {
@@ -14,4 +15,5 @@ declare global {
   }
 }
 
+// This export is needed to make this file a module
 export {};
