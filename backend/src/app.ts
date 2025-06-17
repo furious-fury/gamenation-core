@@ -16,6 +16,12 @@ import eventRoutes from './routes/event.routes';
 import adminEventRoutes from './routes/admin/event.routes';
 import achievementsRoutes from './routes/achievements.routes';
 
+//prisma client
+import { PrismaClient } from '@prisma/client';
+
+//prisma instance
+const prisma = new PrismaClient();
+
 //initialize app
 export const app = express();
 
@@ -103,6 +109,36 @@ app.use('/api/soft-achievements', requireAuth, softAchievementRoutes);
 app.use('/api/leaderboard', requireAuth, leaderboardRoutes);
 app.use('/api/teams', requireAuth, teamRoutes);
 app.use('/api/events', requireAuth, eventRoutes);
+
+
+// Test cleanup route
+if (process.env.NODE_ENV === 'test') {
+  app.post('/api/test/cleanup', async (req, res) => {
+    try {
+      // Delete all data in the correct order to respect foreign key constraints
+      await prisma.vote.deleteMany();
+      await prisma.softVote.deleteMany();
+      await prisma.softNomination.deleteMany();
+      await prisma.softAchievement.deleteMany();
+      await prisma.achievement.deleteMany();
+      await prisma.achievementCategory.deleteMany();
+      await prisma.playerStat.deleteMany();
+      await prisma.event.deleteMany();
+      await prisma.team.deleteMany();
+      await prisma.user.deleteMany({
+        where: {
+          email: {
+            contains: 'test'
+          }
+        }
+      });
+      res.status(200).json({ message: 'Test data cleaned up' });
+    } catch (error) {
+      console.error('Cleanup error:', error);
+      res.status(500).json({ error: 'Failed to clean up test data' });
+    }
+  });
+}
 
 // 404 handler for all routes
 app.use((_req: Request, res: Response) => {

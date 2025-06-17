@@ -1,5 +1,5 @@
 // prisma/seed.ts
-import { PrismaClient, Role, AchievementStatus } from '@prisma/client';
+import { PrismaClient, User, AchievementStatus, SoftAchievement, SoftNomination, Vote, Event, PlayerStat } from '@prisma/client';
 import { hash } from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -41,7 +41,7 @@ async function main() {
   });
 
   // Create regular users
-  const users = [];
+  const users: User[] = [];
   for (let i = 1; i <= 5; i++) {
     const user = await prisma.user.create({
       data: {
@@ -96,7 +96,7 @@ async function main() {
   });
 
   // Create soft achievements
-  const softAchievements = [];
+  const softAchievements: SoftAchievement[] = [];
   for (const achievement of approvedAchievements) {
     const softAchievement = await prisma.softAchievement.create({
       data: {
@@ -116,7 +116,7 @@ async function main() {
   }
 
   // Create soft nominations
-  const nominations = [];
+  const nominations: SoftNomination[] = [];
   for (const softAchievement of softAchievements) {
     // Create 2-4 nominations per soft achievement
     const numNominations = 2 + Math.floor(Math.random() * 3);
@@ -125,6 +125,8 @@ async function main() {
     for (const user of selectedUsers) {
       const nomination = await prisma.softNomination.create({
         data: {
+          title: `Nomination by ${user.username || user.email.split('@')[0]}`,
+          description: `This is a nomination for ${softAchievement.title} by ${user.username || user.email.split('@')[0]}`,
           softAchievementId: softAchievement.id,
           userId: user.id,
         },
@@ -160,7 +162,7 @@ async function main() {
   );
 
   // Create events
-  const events = [];
+  const events: Event[] = [];
   const eventTemplates = [
     { name: 'Summer Tournament', durationDays: 3 },
     { name: 'Winter Championship', durationDays: 5 },
@@ -186,7 +188,7 @@ async function main() {
   }
 
   // Create player stats with events and teams
-  const playerStats = [];
+  const playerStats: PlayerStat[] = [];
   
   for (const user of [...users, admin, moderator]) {
     const numStats = Math.floor(Math.random() * 3) + 1;
@@ -222,7 +224,7 @@ async function main() {
   }
 
   // Create votes on achievements
-  const votes = [];
+  const votes: Vote[] = [];
   const allAchievements = await prisma.achievement.findMany();
   
   for (const user of [...users, admin, moderator]) {

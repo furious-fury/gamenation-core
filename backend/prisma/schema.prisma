@@ -125,6 +125,8 @@ model SoftAchievement {
 
 model SoftNomination {
   id                String          @id @default(uuid())
+  title             String          
+  description       String?         
   softAchievement   SoftAchievement @relation(fields: [softAchievementId], references: [id])
   softAchievementId String
   user              User            @relation(fields: [userId], references: [id])

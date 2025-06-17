@@ -76,6 +76,7 @@ router.post("/nominations", async (req: AuthRequest, res: Response, next: NextFu
 
     const nomination = await prisma.softNomination.create({
       data: {
+        title: `Nomination for ${softAchievement.title}`,
         softAchievement: {
           connect: { id: softAchievementId }
         },
