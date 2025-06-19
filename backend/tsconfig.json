@@ -1,8 +1,8 @@
 {
   "compilerOptions": {
-    "target": "es2020",
+    "target": "es2018",
     "module": "commonjs",
-    "lib": ["es2020"],
+    "lib": ["es2018"],
     "outDir": "./dist",
     "rootDir": "./src",
     "strict": true,
@@ -13,13 +13,11 @@
     "resolveJsonModule": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@test/*": ["tests/*"]
+      "@/*": ["src/*"]
     },
-    "types": ["node", "jest"],
     "typeRoots": ["./node_modules/@types", "./src/types"],
-    "isolatedModules": true
+    "types": ["jest", "node"]
   },
-  "include": ["src/**/*", "tests/**/*"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts"]
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "**/*.test.ts"]
 }
