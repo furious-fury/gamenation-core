@@ -1,12 +1,15 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "jest"],
+    "isolatedModules": true,
+    "types": ["jest", "node"],
     "esModuleInterop": true,
     "moduleResolution": "node"
   },
   "include": [
     "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.spec.ts",
     "src/**/*.test.ts",
     "src/**/__tests__/*.ts",
     "jest.config.js"

@@ -172,45 +172,155 @@ export const rejectAchievement = async (req: AuthRequest, res: Response): Promis
 export const getAdminStats = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const [
-      totalAchievements,
-      pendingCount,
-      approvedCount,
-      rejectedCount,
+      // User counts
       totalUsers,
-      recentAchievements
+      adminUsers,
+      moderatorUsers,
+      
+      // Game counts
+      totalGames,
+      activeGames,
+      
+      // Achievement counts
+      totalAchievements,
+      pendingAchievements,
+      approvedAchievements,
+      rejectedAchievements,
+      
+      // Soft Achievement counts
+      totalSoftAchievements,
+      activeSoftAchievements,
+      
+      // Event counts
+      totalEvents,
+      upcomingEvents,
+      
+      // Player stats
+      totalPlayerStats,
+      
+      // Recent data
+      recentGames,
+      recentAchievements,
+      recentEvents,
+      recentSoftAchievements
     ] = await Promise.all([
+      // User counts
+      prisma.user.count(),
+      prisma.user.count({ where: { role: 'ADMIN' } }),
+      prisma.user.count({ where: { role: 'MODERATOR' } }),
+      
+      // Game counts
+      prisma.game.count(),
+      prisma.game.count({ where: { isActive: true } }),
+      
+      // Achievement counts
       prisma.achievement.count(),
       prisma.achievement.count({ where: { status: AchievementStatus.PENDING } }),
       prisma.achievement.count({ where: { status: AchievementStatus.APPROVED } }),
       prisma.achievement.count({ where: { status: AchievementStatus.REJECTED } }),
-      prisma.user.count(),
+      
+      // Soft Achievement counts
+      prisma.softAchievement.count(),
+      prisma.softAchievement.count({
+        where: { endAt: { gte: new Date() } }
+      }),
+      
+      // Event counts
+      prisma.event.count(),
+      prisma.event.count({
+        where: { startDate: { gte: new Date() } }
+      }),
+      
+      // Player stats
+      prisma.playerStat.count(),
+      
+      // Recent games
+      prisma.game.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          isActive: true,
+          _count: {
+            select: { achievements: true, events: true }
+          }
+        }
+      }),
+      
+      // Recent achievements
       prisma.achievement.findMany({
         take: 5,
         orderBy: { createdAt: 'desc' },
         include: {
-          user: {
-            select: { username: true }
+          user: { select: { username: true } },
+          category: { select: { name: true } },
+          game: { select: { title: true } }
+        }
+      }),
+      
+      // Upcoming events
+      prisma.event.findMany({
+        take: 5,
+        where: { startDate: { gte: new Date() } },
+        orderBy: { startDate: 'asc' },
+        include: {
+          user: { select: { username: true } },
+          game: { select: { title: true } }
+        }
+      }),
+      
+      // Active soft achievements
+      prisma.softAchievement.findMany({
+        take: 5,
+        where: { endAt: { gte: new Date() } },
+        orderBy: { endAt: 'asc' },
+        include: {
+          _count: {
+            select: { nominations: true }
           },
-          category: {
-            select: { name: true }
-          }
+          User: { select: { username: true } }
         }
       })
     ]);
 
     res.json({
       stats: {
+        users: {
+          total: totalUsers,
+          admins: adminUsers,
+          moderators: moderatorUsers,
+          players: totalUsers - adminUsers - moderatorUsers
+        },
+        games: {
+          total: totalGames,
+          active: activeGames,
+          inactive: totalGames - activeGames
+        },
         achievements: {
           total: totalAchievements,
-          pending: pendingCount,
-          approved: approvedCount,
-          rejected: rejectedCount
+          pending: pendingAchievements,
+          approved: approvedAchievements,
+          rejected: rejectedAchievements
         },
-        users: {
-          total: totalUsers
+        softAchievements: {
+          total: totalSoftAchievements,
+          active: activeSoftAchievements
+        },
+        events: {
+          total: totalEvents,
+          upcoming: upcomingEvents
+        },
+        playerStats: {
+          total: totalPlayerStats
         }
       },
-      recentAchievements
+      recent: {
+        games: recentGames,
+        achievements: recentAchievements,
+        events: recentEvents,
+        softAchievements: recentSoftAchievements
+      }
     });
   } catch (error) {
     console.error('Error fetching admin stats:', error);

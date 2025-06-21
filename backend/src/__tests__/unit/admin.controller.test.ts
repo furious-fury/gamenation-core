@@ -1,10 +1,20 @@
 // src/__tests__/admin.controller.test.ts
 import { Request, Response } from 'express';
-import { prismaMock } from './setup';
-import * as adminController from '../../src/controllers/admin.controller';
-import { mockRequest, mockResponse } from './test-utils';
-import { AchievementStatus } from '@prisma/client';
+import { prismaMock } from '../setup';
+import * as adminController from '../../controllers/admin.controller';
+import { mockRequest, mockResponse } from '../test-utils';
+import { AchievementStatus, Role } from '@prisma/client';
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+
+// Extend the Express Request type to include user
+interface AuthRequest extends Request {
+  user?: {
+    id: string;
+    email: string;
+    username: string;
+    role: Role;
+  };
+}
 
 const mockAchievement = {
   id: 'ach-1',
@@ -32,12 +42,21 @@ const mockAchievement = {
 };
 
 describe('Admin Controller', () => {
-  let req: Request;
+  let req: AuthRequest;
   let res: jest.Mocked<Response>;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    req = mockRequest() as Request;
+    // Create a mock request with a user
+    req = {
+      ...mockRequest(),
+      user: {
+        id: 'admin-1',
+        email: 'admin@test.com',
+        username: 'admin',
+        role: 'ADMIN' as Role
+      }
+    } as AuthRequest;
     res = mockResponse() as jest.Mocked<Response>;
   });
 

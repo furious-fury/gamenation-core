@@ -78,73 +78,91 @@ npx prisma migrate dev
 
 ## 🌐 API Endpoints
 
+All API endpoints are prefixed with `/api/v1` for versioning. This allows for future API versions to be introduced without breaking existing clients.
+
 ### 🔐 Authentication
 
-- `POST /api/auth/register` - Register a new user
-- `POST /api/auth/login` - User login
-- `GET /api/auth/me` - Get current user profile (requires auth)
-- `POST /api/auth/logout` - Logout user
-- `POST /api/auth/logout-secure` - Logout user and blacklist token
+- `POST /api/v1/auth/register` - Register a new user
+- `POST /api/v1/auth/login` - User login
+- `GET /api/v1/auth/me` - Get current user profile (requires auth)
+- `POST /api/v1/auth/logout` - Logout user
+- `POST /api/v1/auth/logout-secure` - Logout user and blacklist token
 
 ### 🏆 Achievements
 
-- `GET /api/achievements` - List all approved achievements
-- `GET /api/achievements/:id` - Get achievement by ID
-- `POST /api/achievements` - Submit new achievement (requires auth)
-- `PUT /api/achievements/:id` - Update achievement (owner or admin)
+- `GET /api/v1/achievements` - List all approved achievements
+- `GET /api/v1/achievements/:id` - Get achievement by ID
+- `POST /api/v1/achievements` - Submit new achievement (requires auth)
+- `PUT /api/v1/achievements/:id` - Update achievement (owner or admin)
 
 ### 🏅 Leaderboards
 
-- `GET /api/leaderboard/global` - Global leaderboard across all games
-- `GET /api/leaderboard/game/:game` - Leaderboard for specific game
-- `GET /api/leaderboard/event/:eventId` - Leaderboard for specific event
-- `GET /api/leaderboard/team/:teamId` - Leaderboard for specific team
+- `GET /api/v1/leaderboard/global` - Global leaderboard across all games
+- `GET /api/v1/leaderboard/game/:game` - Leaderboard for specific game
+- `GET /api/v1/leaderboard/event/:eventId` - Leaderboard for specific event
+- `GET /api/v1/leaderboard/team/:teamId` - Leaderboard for specific team
 
 ### 🏆 Soft Achievements
 
-- `GET /api/soft-achievements` - List all soft achievements
-- `POST /api/soft-achievements` - Create new soft achievement (admin only)
-- `GET /api/soft-achievements/nominations` - List all nominations
-- `POST /api/soft-achievements/nominations` - Nominate for soft achievement (admin/moderator only)
-- `GET /api/soft-achievements/nominations/:id` - Get nomination by ID
-- `PUT /api/soft-achievements/nominations/:id` - Update nomination (admin/moderator)
-- `DELETE /api/soft-achievements/nominations/:id` - Delete nomination (admin/moderator)
+- `GET /api/v1/soft-achievements` - List all soft achievements
+- `POST /api/v1/soft-achievements` - Create new soft achievement (admin only)
+- `GET /api/v1/soft-achievements/nominations` - List all nominations
+- `POST /api/v1/soft-achievements/nominations` - Nominate for soft achievement (admin/moderator only)
+- `GET /api/v1/soft-achievements/nominations/:id` - Get nomination by ID
+- `PUT /api/v1/soft-achievements/nominations/:id` - Update nomination (admin/moderator)
+- `DELETE /api/v1/soft-achievements/nominations/:id` - Delete nomination (admin/moderator)
 
 ### 🎮 Events
 
-- `GET /api/events` - List all events
-- `GET /api/events/:id` - Get event details by ID including player stats
+- `GET /api/v1/events` - List all events
+- `GET /api/v1/events/:id` - Get event details by ID including player stats
+
+### 🎮 Game Management
+
+- `GET /api/v1/games` - List all games (public)
+- `GET /api/v1/games/:id` - Get game details by ID (public)
+- `POST /api/v1/games` - Create new game (admin only)
+- `PUT /api/v1/games/:id` - Update game (admin only)
+- `DELETE /api/v1/games/:id` - Delete game (admin only, must have no associated achievements)
 
 ### 👑 Admin Endpoints (require admin role)
 
+#### Statistics
+- `GET /api/v1/admin/stats` - Get system statistics including:
+  - User counts (total, admins, moderators, players)
+  - Game statistics (total, active, inactive)
+  - Achievement metrics (total, pending, approved, rejected)
+  - Soft achievement metrics (total, active)
+  - Event statistics (total, upcoming)
+  - Recent activities (games, achievements, events, soft achievements)
+
 #### User Management
-- `GET /api/admin/users` - List all users (Strict Admin only)
-- `PUT /api/admin/users/:id/role` - Update user role (Strict Admin only)
-- `DELETE /api/admin/users/:id` - Delete user with email notification (Strict Admin only)
+- `GET /api/v1/admin/users` - List all users (Strict Admin only)
+- `PUT /api/v1/admin/users/:id/role` - Update user role (Strict Admin only)
+- `DELETE /api/v1/admin/users/:id` - Delete user with email notification (Strict Admin only)
 
 #### Achievement Management
-- `GET /api/admin/stats` - Get system statistics
-- `GET /api/admin/achievements` - List all achievements (admin view)
-- `GET /api/admin/achievements/pending` - List pending achievements for review
-- `PUT /api/admin/achievements/:id/approve` - Approve achievement
-- `PUT /api/admin/achievements/:id/reject` - Reject achievement with reason
-- `PUT /api/admin/achievements/:id` - Update achievement (admin)
-- `DELETE /api/admin/achievements/:id` - Delete achievement (admin)
+- `GET /api/v1/admin/achievements` - List all achievements (admin view)
+- `GET /api/v1/admin/achievements/pending` - List pending achievements for review
+- `PUT /api/v1/admin/achievements/:id/approve` - Approve achievement
+- `PUT /api/v1/admin/achievements/:id/reject` - Reject achievement with reason
+- `PUT /api/v1/admin/achievements/:id` - Update achievement (admin)
+- `DELETE /api/v1/admin/achievements/:id` - Delete achievement (admin)
 
 #### Soft Achievement Management
-- `GET /api/admin/soft-achievements` - List all soft achievements (admin view)
-- `PUT /api/admin/soft-achievements/:id` - Update soft achievement (admin)
-- `DELETE /api/admin/soft-achievements/:id` - Delete soft achievement (admin)
+- `GET /api/v1/admin/soft-achievements` - List all soft achievements (admin view)
+- `PUT /api/v1/admin/soft-achievements/:id` - Update soft achievement (admin)
+- `DELETE /api/v1/admin/soft-achievements/:id` - Delete soft achievement (admin)
 
 #### Nomination Management
-- `GET /api/admin/soft-achievements/nominations` - List all nominations (admin view)
-- `PUT /api/admin/soft-achievements/nominations/:id` - Update nomination (admin)
-- `DELETE /api/admin/soft-achievements/nominations/:id` - Delete nomination (admin)
+- `GET /api/v1/admin/soft-achievements/nominations` - List all nominations (admin view)
+- `PUT /api/v1/admin/soft-achievements/nominations/:id` - Update nomination (admin)
+- `DELETE /api/v1/admin/soft-achievements/nominations/:id` - Delete nomination (admin)
 
 #### Event Management
-- `POST /api/admin/events` - Create new event (admin/moderator)
-- `PUT /api/admin/events/:id` - Update event details (admin/moderator)
-- `DELETE /api/admin/events/:id` - Delete event and related player stats (admin/moderator)
+- `POST /api/v1/admin/events` - Create new event (admin/moderator)
+- `PUT /api/v1/admin/events/:id` - Update event details (admin/moderator)
+- `DELETE /api/v1/admin/events/:id` - Delete event and related player stats (admin/moderator)
 
 ## 🔐 User Roles
 
@@ -277,3 +295,20 @@ npm test
 - Efficient database indexing and query optimization
 - Modular architecture for easy feature additions
 - Environment-based configuration for different deployment scenarios
+
+## 🔄 API Versioning
+
+The API uses URL versioning (e.g., `/api/v1/...`). The current version is managed in `src/constants/api.ts` for easy updates.
+
+To update the API version:
+1. Update the `API_BASE` constant in `src/constants/api.ts`
+2. Ensure backward compatibility or implement version migration
+3. Update API documentation
+
+Example of versioned endpoints:
+- `GET /api/v1/games` - Current version
+- `GET /api/v2/games` - Future version (when implemented)
+
+## 📝 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

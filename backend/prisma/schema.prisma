@@ -7,6 +7,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DIRECT_URL")
+  shadowDatabaseUrl = env("SHADOW_DB_URL")
 }
 
 model User {
@@ -48,6 +49,25 @@ model PlayerStat {
   updatedAt DateTime @updatedAt
 }
 
+model Game {
+  id             String        @id @default(uuid())
+  title          String        @unique
+  slug           String        @unique
+  description    String
+  bannerImageUrl String
+  iconUrl        String
+  genre          String?
+  platform       String?
+  developer      String?
+  publisher      String?
+  releaseYear    Int?
+  isActive       Boolean       @default(true)
+  achievements   Achievement[] 
+  events         Event[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
 model Event {
   id          String       @id @default(uuid())
   name        String
@@ -56,7 +76,9 @@ model Event {
   endDate     DateTime?
   location    String?
   userId      String
+  gameId      String?
   user        User         @relation(fields: [userId], references: [id])
+  game        Game?        @relation(fields: [gameId], references: [id])
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   PlayerStat  PlayerStat[]
@@ -83,15 +105,16 @@ model Achievement {
   id               String              @id @default(uuid())
   title            String
   description      String?
-  game             String
+  gameId           String?
+  game             Game?                @relation(fields: [gameId], references: [id])
   user             User                @relation(fields: [userId], references: [id])
   userId           String
-  category         AchievementCategory @relation(fields: [categoryId], references: [id])
   categoryId       String
+  category         AchievementCategory @relation(fields: [categoryId], references: [id])
   status           AchievementStatus   @default(PENDING)
-  verifiedBy       String? // ID of admin who verified
-  verifiedAt       DateTime? // When verified
-  rejectionReason  String? // Reason for rejection (optional)
+  verifiedBy       String?             // ID of admin who verified
+  verifiedAt       DateTime?           // When verified
+  rejectionReason  String?             // Reason for rejection (optional)
   createdAt        DateTime            @default(now())
   votes            Vote[]
   softAchievements SoftAchievement[]

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
-import { registerSchema, loginSchema } from '../validators/auth.schema';
+import { registerSchema, loginSchema } from '../validators/auth.validator.';
 import { AuthRequest } from "../@types/AuthRequest";
 
 const prisma = new PrismaClient();

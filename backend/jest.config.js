@@ -4,6 +4,14 @@ module.exports = {
   roots: ['<rootDir>/src'],
   testTimeout: 60000, // Increased timeout to 60 seconds
   setupFilesAfterEnv: ['<rootDir>/src/__tests__/setup.ts'],
+  transform: {
+    '^.+\\.tsx?$': [
+      'ts-jest',
+      {
+        tsconfig: 'tsconfig.test.json',
+      },
+    ],
+  },
   collectCoverageFrom: [
     'src/controllers/**/*.ts',
     '!src/controllers/**/*.d.ts',
@@ -18,25 +26,17 @@ module.exports = {
     '/src/__tests__/setup.ts$',
     '/src/__tests__/test-utils.ts$',
   ],
-  transformIgnorePatterns: ['/node_modules/', '\\.pnp\\.[^\\/]+$'],
-  detectOpenHandles: true, // Detect async operations that keep tests running
-  forceExit: true, // Force exit when tests are done
-  verbose: true, // Show more detailed test output
-  testMatch: ['**/__tests__/**/*.test.ts'], // Only run .test.ts files in __tests__ directories
-  moduleFileExtensions: ['ts', 'js', 'json', 'node'],
   moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/src/$1', // Support for @/ imports
-    '^\\./mailTemplates': '<rootDir>/src/utils/mailTemplates',
+    '^@/(.*)$': '<rootDir>/src/$1',
   },
   globals: {
     'ts-jest': {
-      tsconfig: 'tsconfig.json',
-      isolatedModules: true, // Speed up tests by skipping type checking
+      // ts-jest configuration goes here
     },
   },
-  transform: {
-    '^.+\\.tsx?$': ['ts-jest', {
-      tsconfig: 'tsconfig.test.json',
-    }]
-  },
+  testMatch: [
+    '**/__tests__/**/*.test.[jt]s?(x)',
+    '**/?(*.)+(spec|test).[jt]s?(x)',
+  ],
+  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
 };

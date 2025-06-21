@@ -5,8 +5,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { errorHandler } from './middlewares/errorHandler';
 import { requireAuth } from './middlewares/requireAuth';
+import { API_BASE, ROUTES } from './constants/api';
 
-//routes import
+// Import routes
 import authRoutes from './routes/auth.routes';
 import adminRoutes from './routes/admin.routes';
 import softAchievementRoutes from './routes/soft-achievement.routes';
@@ -15,14 +16,15 @@ import teamRoutes from './routes/teams.routes';
 import eventRoutes from './routes/event.routes';
 import adminEventRoutes from './routes/admin/event.routes';
 import achievementsRoutes from './routes/achievements.routes';
+import { gameRoutes } from './routes/game.routes';
 
-//prisma client
+// Prisma client
 import { PrismaClient } from '@prisma/client';
 
-//prisma instance
+// Prisma instance
 const prisma = new PrismaClient();
 
-//initialize app
+// Initialize app
 export const app = express();
 
 // CORS configuration
@@ -40,43 +42,40 @@ app.use(morgan('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Debug middleware to log all requests
-app.use((req: Request, res: Response, next: NextFunction) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
-  console.log('Headers:', req.headers);
-  next();
-});
-
-// Health check route (static route)
+// Health check route
 app.get('/', (_req, res) => {
   res.json({ 
     message: 'Welcome to GameNationAfrica API',
     version: '1.0.0',
     status: 'operational',
-    documentation: '/api'
+    documentation: API_BASE
   });
 });
 
-// API documentation route (static route)
-app.get('/api', (_req, res) => {
+// API documentation route
+app.get(API_BASE, (_req, res) => {
   res.json({
     message: 'GameNationAfrica API',
     documentation: 'Available endpoints:',
     endpoints: {
       auth: {
-        login: 'POST /api/auth/login',
-        register: 'POST /api/auth/register',
-        me: 'GET /api/auth/me'
+        login: `POST ${API_BASE}${ROUTES.AUTH}/login`,
+        register: `POST ${API_BASE}${ROUTES.AUTH}/register`,
+        me: `GET ${API_BASE}${ROUTES.AUTH}/me`
       },
-      achievements: 'GET /api/achievements',
-      events: 'GET /api/events',
-      leaderboard: 'GET /api/leaderboard',
-      teams: 'GET /api/teams',
+      games: {
+        getAll: `GET ${API_BASE}${ROUTES.GAMES}`,
+        create: `POST ${API_BASE}${ROUTES.GAMES} (Admin only)`
+      },
+      achievements: `GET ${API_BASE}${ROUTES.ACHIEVEMENTS}`,
+      events: `GET ${API_BASE}${ROUTES.EVENTS}`,
+      leaderboard: `GET ${API_BASE}${ROUTES.LEADERBOARD}`,
+      teams: `GET ${API_BASE}${ROUTES.TEAMS}`,
       admin: {
-        achievements: 'GET /api/admin/achievements',
-        events: 'POST|PUT|DELETE /api/admin/events',
-        stats: 'GET /api/admin/stats',
-        users: 'GET /api/admin/users'
+        achievements: `GET ${API_BASE}${ROUTES.ADMIN}${ROUTES.ACHIEVEMENTS}`,
+        events: `POST|PUT|DELETE ${API_BASE}${ROUTES.ADMIN}${ROUTES.EVENTS}`,
+        stats: `GET ${API_BASE}${ROUTES.ADMIN}/stats`,
+        users: `GET ${API_BASE}${ROUTES.ADMIN}/users`
       }
     },
     note: 'Some endpoints may require authentication'
@@ -84,10 +83,13 @@ app.get('/api', (_req, res) => {
 });
 
 // Auth routes (public)
-app.use('/api/auth', authRoutes);
+app.use(`${API_BASE}${ROUTES.AUTH}`, authRoutes);
+
+// Public routes (no auth required)
+app.use(`${API_BASE}${ROUTES.GAMES}`, gameRoutes);
 
 // Apply requireAuth middleware to all admin routes
-app.use('/api/admin', (req, res, next) => {
+app.use(`${API_BASE}${ROUTES.ADMIN}`, (req, res, next) => {
   console.log('Applying requireAuth to:', req.originalUrl);
   requireAuth(req, res, (err?: any) => {
     if (err) {
@@ -100,20 +102,19 @@ app.use('/api/admin', (req, res, next) => {
 });
 
 // Admin routes (protected by requireAuth)
-app.use('/api/admin', adminRoutes);
-app.use('/api/admin/events', adminEventRoutes);
+app.use(`${API_BASE}${ROUTES.ADMIN}`, adminRoutes);
+app.use(`${API_BASE}${ROUTES.ADMIN}${ROUTES.EVENTS}`, adminEventRoutes);
 
 // Other feature routes (protected)
-app.use('/api/achievements', requireAuth, achievementsRoutes);
-app.use('/api/soft-achievements', requireAuth, softAchievementRoutes);
-app.use('/api/leaderboard', requireAuth, leaderboardRoutes);
-app.use('/api/teams', requireAuth, teamRoutes);
-app.use('/api/events', requireAuth, eventRoutes);
-
+app.use(`${API_BASE}${ROUTES.ACHIEVEMENTS}`, requireAuth, achievementsRoutes);
+app.use(`${API_BASE}${ROUTES.SOFT_ACHIEVEMENTS}`, requireAuth, softAchievementRoutes);
+app.use(`${API_BASE}${ROUTES.LEADERBOARD}`, requireAuth, leaderboardRoutes);
+app.use(`${API_BASE}${ROUTES.TEAMS}`, requireAuth, teamRoutes);
+app.use(`${API_BASE}${ROUTES.EVENTS}`, requireAuth, eventRoutes);
 
 // Test cleanup route
 if (process.env.NODE_ENV === 'test') {
-  app.post('/api/test/cleanup', async (req, res) => {
+  app.post(`${API_BASE}/test/cleanup`, async (req, res) => {
     try {
       // Delete all data in the correct order to respect foreign key constraints
       await prisma.vote.deleteMany();
