@@ -5,6 +5,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { errorHandler } from './middlewares/errorHandler';
 import { requireAuth } from './middlewares/requireAuth';
+import { defaultLimiter, authLimiter, apiLimiter, sensitiveLimiter } from './middlewares/rateLimiter'
 import { API_BASE, ROUTES } from './constants/api';
 
 // Import routes
@@ -41,6 +42,9 @@ app.use(cors(corsOptions));
 app.use(morgan('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Apply rate limiting to all routes
+app.use(defaultLimiter);
 
 // Health check route
 app.get('/', (_req, res) => {
@@ -82,8 +86,11 @@ app.get(API_BASE, (_req, res) => {
   });
 });
 
+// Apply API rate limiting to all API routes
+app.use(API_BASE, apiLimiter);
+
 // Auth routes (public)
-app.use(`${API_BASE}${ROUTES.AUTH}`, authRoutes);
+app.use(`${API_BASE}${ROUTES.AUTH}`, authLimiter, authRoutes);
 
 // Public routes (no auth required)
 app.use(`${API_BASE}${ROUTES.GAMES}`, gameRoutes);
@@ -104,6 +111,10 @@ app.use(`${API_BASE}${ROUTES.ADMIN}`, (req, res, next) => {
 // Admin routes (protected by requireAuth)
 app.use(`${API_BASE}${ROUTES.ADMIN}`, adminRoutes);
 app.use(`${API_BASE}${ROUTES.ADMIN}${ROUTES.EVENTS}`, adminEventRoutes);
+
+// Apply sensitive rate limiting to specific routes
+app.use(`${API_BASE}${ROUTES.ADMIN}/users`);
+app.use(`${API_BASE}${ROUTES.ADMIN}/achievements`);
 
 // Other feature routes (protected)
 app.use(`${API_BASE}${ROUTES.ACHIEVEMENTS}`, requireAuth, achievementsRoutes);
