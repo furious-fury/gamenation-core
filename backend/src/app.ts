@@ -10,14 +10,16 @@ import { API_BASE, ROUTES } from './constants/api';
 
 // Import routes
 import authRoutes from './routes/auth.routes';
+import { gameRoutes } from './routes/game.routes';
+import achievementsRoutes from './routes/achievements.routes';
 import adminRoutes from './routes/admin.routes';
+import auditRoutes from './routes/audit.routes';
 import softAchievementRoutes from './routes/soft-achievement.routes';
 import leaderboardRoutes from './routes/leaderboard.routes';
 import teamRoutes from './routes/teams.routes';
 import eventRoutes from './routes/event.routes';
 import adminEventRoutes from './routes/admin/event.routes';
-import achievementsRoutes from './routes/achievements.routes';
-import { gameRoutes } from './routes/game.routes';
+import playerRoutes from './routes/player.routes';
 
 // Prisma client
 import { PrismaClient } from '@prisma/client';
@@ -112,6 +114,9 @@ app.use(`${API_BASE}${ROUTES.ADMIN}`, (req, res, next) => {
 app.use(`${API_BASE}${ROUTES.ADMIN}`, adminRoutes);
 app.use(`${API_BASE}${ROUTES.ADMIN}${ROUTES.EVENTS}`, adminEventRoutes);
 
+// Audit routes (admin only)
+app.use(`${API_BASE}/audit`, requireAuth, auditRoutes);
+
 // Apply sensitive rate limiting to specific routes
 app.use(`${API_BASE}${ROUTES.ADMIN}/users`);
 app.use(`${API_BASE}${ROUTES.ADMIN}/achievements`);
@@ -122,6 +127,7 @@ app.use(`${API_BASE}${ROUTES.SOFT_ACHIEVEMENTS}`, requireAuth, softAchievementRo
 app.use(`${API_BASE}${ROUTES.LEADERBOARD}`, requireAuth, leaderboardRoutes);
 app.use(`${API_BASE}${ROUTES.TEAMS}`, requireAuth, teamRoutes);
 app.use(`${API_BASE}${ROUTES.EVENTS}`, requireAuth, eventRoutes);
+app.use(`${API_BASE}${ROUTES.PLAYERS}`, requireAuth, playerRoutes);
 
 // Test cleanup route
 if (process.env.NODE_ENV === 'test') {

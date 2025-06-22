@@ -7,6 +7,8 @@ export const ROUTES = {
   GAMES: '/games',
   ACHIEVEMENTS: '/achievements',
   ADMIN: '/admin',
+  AUDIT: '/audit',
+  PLAYERS: '/players',
   EVENTS: '/events',
   LEADERBOARD: '/leaderboard',
   TEAMS: '/teams',
