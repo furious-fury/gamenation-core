@@ -5,6 +5,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { errorHandler } from './middlewares/errorHandler';
 import { requireAuth } from './middlewares/requireAuth';
+import { requireAdmin } from './middlewares/admin.middleware';
 import { defaultLimiter, authLimiter, apiLimiter, sensitiveLimiter } from './middlewares/rateLimiter'
 import { API_BASE, ROUTES } from './constants/api';
 
@@ -118,8 +119,8 @@ app.use(`${API_BASE}${ROUTES.ADMIN}${ROUTES.EVENTS}`, adminEventRoutes);
 app.use(`${API_BASE}/audit`, requireAuth, auditRoutes);
 
 // Apply sensitive rate limiting to specific routes
-app.use(`${API_BASE}${ROUTES.ADMIN}/users`);
-app.use(`${API_BASE}${ROUTES.ADMIN}/achievements`);
+app.use(`${API_BASE}${ROUTES.ADMIN}/users`, requireAuth, requireAdmin, sensitiveLimiter);
+app.use(`${API_BASE}${ROUTES.ADMIN}/achievements`, requireAuth, requireAdmin, sensitiveLimiter);
 
 // Other feature routes (protected)
 app.use(`${API_BASE}${ROUTES.ACHIEVEMENTS}`, requireAuth, achievementsRoutes);

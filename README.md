@@ -10,8 +10,7 @@ GameNation Core is the monorepo for [GameNationAfrica](https://gamenation.africa
 /gamenation-core
 │
 ├── backend/        # Node.js + TypeScript API
-├── frontend/       # React-based frontend (with Tailwind CSS)
-└── tests/          # Centralized testing for backend logic
+└── frontend/       # React-based frontend (with Tailwind CSS)
 ```
 
 ## 🧩 Core Features
@@ -39,40 +38,6 @@ GameNation Core is the monorepo for [GameNationAfrica](https://gamenation.africa
 - React Query (optional for API state)
 - Vite (or Next.js for SSR)
 
-## ⚙️ Getting Started
-
-### 1. Clone the repository
-```bash
-git clone https://github.com/GameNationAfrica/gamenation-core.git
-cd gamenation-core
-```
-
-### 2. Setup the Backend
-```bash
-cd backend
-npm install
-cp .env.example .env
-npm run dev
-```
-
-### 3. Setup the Frontend
-```bash
-cd ../frontend
-npm install
-npm run dev
-```
-
-### 4. Run Tests (Backend Only)
-```bash
-cd ../tests
-npm run test
-```
-
-## 🧪 Test Commands
-- `npm run test` – run all tests
-- `npm run test:watch` – watch mode
-- `npm run test:coverage` – show test coverage
-
 ## 🛣 Roadmap
 - [ ] Auth with roles (player/admin/moderator)
 - [ ] Submission review system
@@ -84,9 +49,6 @@ npm run test
 
 ## 🧠 Contributing
 If you're passionate about African gaming and want to contribute, feel free to open a PR or reach out via GitHub Issues.
-
-## 🛡 License
-MIT License. See [LICENSE](./LICENSE) file.
 
 ---
 GameNationAfrica © 2025 — Building Africa’s gaming home.
