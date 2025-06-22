@@ -11,6 +11,7 @@ A TypeScript-based backend service for GameNation, built with Express.js and Pri
 - **Admin Dashboard** - Manage users, achievements, and moderation
 - **Email Notifications** - Automated emails for user management actions
 - **RESTful API** - Clean, consistent API design with proper security
+- **Player Profiles** - View and manage user profiles with achievements, game stats, and social media links
 
 ## 🛠 Tech Stack
 
@@ -33,7 +34,8 @@ backend/
 │   │   ├── auth.controller.ts
 │   │   ├── achievement.controller.ts
 │   │   ├── leaderboard.controller.ts
-│   │   └── admin.controller.ts
+│   │   ├── admin.controller.ts
+│   │   └── player.controller.ts
 │   ├── middlewares/          # Error & auth middleware
 │   ├── models/               # Prisma client setup
 │   ├── routes/               # Route definitions
@@ -102,20 +104,12 @@ All API endpoints are prefixed with `/api/v1` for versioning. This allows for fu
 - `GET /api/v1/leaderboard/event/:eventId` - Leaderboard for specific event
 - `GET /api/v1/leaderboard/team/:teamId` - Leaderboard for specific team
 
-### 🏆 Soft Achievements
+### 👤 Player Profiles
 
-- `GET /api/v1/soft-achievements` - List all soft achievements
-- `POST /api/v1/soft-achievements` - Create new soft achievement (admin only)
-- `GET /api/v1/soft-achievements/nominations` - List all nominations
-- `POST /api/v1/soft-achievements/nominations` - Nominate for soft achievement (admin/moderator only)
-- `GET /api/v1/soft-achievements/nominations/:id` - Get nomination by ID
-- `PUT /api/v1/soft-achievements/nominations/:id` - Update nomination (admin/moderator)
-- `DELETE /api/v1/soft-achievements/nominations/:id` - Delete nomination (admin/moderator)
-
-### 🎮 Events
-
-- `GET /api/v1/events` - List all events
-- `GET /api/v1/events/:id` - Get event details by ID including player stats
+- `GET /api/v1/players/me` - Get current user's profile (requires auth)
+- `GET /api/v1/players/:userId` - Get user profile by ID (public)
+- `PUT /api/v1/players/me` - Update own profile (requires auth)
+- `DELETE /api/v1/players/:userId` - Delete user account (own account or admin)
 
 ### 🎮 Game Management
 
@@ -124,6 +118,11 @@ All API endpoints are prefixed with `/api/v1` for versioning. This allows for fu
 - `POST /api/v1/games` - Create new game (admin only)
 - `PUT /api/v1/games/:id` - Update game (admin only)
 - `DELETE /api/v1/games/:id` - Delete game (admin only, must have no associated achievements)
+
+### 🎮 Events
+
+- `GET /api/v1/events` - List all events
+- `GET /api/v1/events/:id` - Get event details by ID including player stats
 
 ### 👑 Admin Endpoints (require admin role)
 
