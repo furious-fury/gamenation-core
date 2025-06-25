@@ -692,30 +692,55 @@ export const deleteAchievement = async (req: AuthRequest, res: Response): Promis
 // Get all users (strict admin only)
 export const getAllUsers = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        email: true,
-        username: true,
-        role: true,
-        createdAt: true,
-        updatedAt: true,
-        _count: {
-          select: {
-            achievements: true,
-            votes: true,
-            softAchievements: true
+    const { role, page = '1', limit = '10', sortBy = 'createdAt', sortOrder = 'desc' } = req.query;
+    const pageNum = parseInt(page as string);
+    const limitNum = parseInt(limit as string);
+    const skip = (pageNum - 1) * limitNum;
+
+    // Build where clause
+    const where: any = {};
+    if (role && ['ADMIN', 'MODERATOR', 'PLAYER'].includes(role as string)) {
+      where.role = role;
+    }
+
+    // Validate sort fields to prevent SQL injection
+    const validSortFields = ['createdAt', 'updatedAt', 'username', 'email'];
+    const sortField = validSortFields.includes(sortBy as string) ? sortBy : 'createdAt';
+    const order = sortOrder === 'asc' ? 'asc' : 'desc';
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        select: {
+          id: true,
+          email: true,
+          username: true,
+          role: true,
+          createdAt: true,
+          updatedAt: true,
+          _count: {
+            select: {
+              achievements: true,
+              votes: true,
+              softAchievements: true
+            }
           }
-        }
-      },
-      orderBy: {
-        createdAt: 'desc'
-      }
-    });
+        },
+        orderBy: {
+          [sortField as string]: order
+        },
+        skip,
+        take: limitNum
+      }),
+      prisma.user.count({ where })
+    ]);
 
     res.json({
       success: true,
       count: users.length,
+      total,
+      page: pageNum,
+      pages: Math.ceil(total / limitNum),
       data: users
     });
   } catch (error) {

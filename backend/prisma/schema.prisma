@@ -16,6 +16,7 @@ model User {
   password  String
   username  String   @unique
   fullName  String
+  status    String   @default("ACTIVE")
   role      Role     @default(PLAYER)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
