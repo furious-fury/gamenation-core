@@ -15,7 +15,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const { email, password, username } = parsed.data;
+  const { email, password, username, fullName } = parsed.data;
 
   // Check for existing email
   const existingEmail = await prisma.user.findUnique({ where: { email } });
@@ -38,6 +38,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       data: {
         email,
         username,
+        fullName,
         password: hashed,
       },
     });
