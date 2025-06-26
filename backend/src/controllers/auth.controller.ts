@@ -1,12 +1,17 @@
 import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
-import { registerSchema, loginSchema } from '../validators/auth.validator.';
+import { registerSchema, loginSchema, refreshTokenSchema } from '../validators/auth.validator.';
 import { AuthRequest } from "../@types/AuthRequest";
+import { 
+  generateAccessToken, 
+  generateRefreshToken, 
+  verifyRefreshToken, 
+  revokeRefreshToken,
+  revokeAllUserRefreshTokens 
+} from "../utils/tokens";
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET!;
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   const parsed = registerSchema.safeParse(req.body);
@@ -43,25 +48,20 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       },
     });
 
-    const token = jwt.sign(
-      { 
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        role: user.role 
-      }, 
-      JWT_SECRET, 
-      { expiresIn: "7d" }
-    );
+    const accessToken = generateAccessToken(user);
+    const refreshToken = await generateRefreshToken(user.id);
     
     res.status(201).json({ 
-      token,
+      accessToken,
+      refreshToken,
       user: {
         id: user.id,
         email: user.email,
         username: user.username,
-        role: user.role
-      } 
+        role: user.role,
+        fullName: user.fullName
+      },
+      expiresIn: 3600 // 1 hour in seconds
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -91,25 +91,20 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const token = jwt.sign(
-      { 
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        role: user.role 
-      }, 
-      JWT_SECRET, 
-      { expiresIn: "7d" }
-    );
+    const accessToken = generateAccessToken(user);
+    const refreshToken = await generateRefreshToken(user.id);
 
     res.json({ 
-      token,
+      accessToken,
+      refreshToken,
       user: {
         id: user.id,
         email: user.email,
         username: user.username,
-        role: user.role
-      }
+        role: user.role,
+        fullName: user.fullName
+      },
+      expiresIn: 3600 // 1 hour in seconds
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -142,10 +137,68 @@ export const getMe = async (req: AuthRequest, res: Response, next: NextFunction)
   }
 };
 
-export const logout = (req: AuthRequest, res: Response): void => {
-  // Clear the token from client
-  res.clearCookie('token');
-  res.json({ message: 'Successfully logged out' });
+export const logout = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const authHeader = req.headers.authorization;
+    
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      await revokeRefreshToken(token);
+    }
+    
+    res.json({ message: 'Successfully logged out' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const refreshToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const parsed = refreshTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(parsed.error.format());
+      return;
+    }
+
+    const { refreshToken } = parsed.data;
+    const user = await verifyRefreshToken(refreshToken);
+
+    if (!user) {
+      res.status(401).json({ message: 'Invalid or expired refresh token' });
+      return;
+    }
+
+    // Generate new access token
+    const accessToken = generateAccessToken(user);
+    
+    res.json({
+      accessToken,
+      expiresIn: 3600, // 1 hour in seconds
+      user: {
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+        fullName: user.fullName
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const logoutAll = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ message: 'Not authenticated' });
+      return;
+    }
+
+    await revokeAllUserRefreshTokens(req.user.id);
+    res.json({ message: 'Logged out of all devices' });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const logoutWithBlacklist = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {

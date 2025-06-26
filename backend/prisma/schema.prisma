@@ -10,6 +10,7 @@ datasource db {
   shadowDatabaseUrl = env("SHADOW_DB_URL")
 }
 
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -33,6 +34,21 @@ model User {
   SoftVote         SoftVote[]
   PlayerStat       PlayerStat[]
   AuditLog         AuditLog[]
+  refreshTokens    RefreshToken[]
+}
+
+model RefreshToken {
+  id           String   @id @default(uuid())
+  token        String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  revoked      Boolean  @default(false)
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model PlayerStat {

@@ -1,5 +1,13 @@
 import { Router } from "express";
-import { login, register, logout, logoutWithBlacklist, getMe } from "../controllers/auth.controller";
+import { 
+  login, 
+  register, 
+  logout, 
+  logoutAll, 
+  getMe, 
+  refreshToken,
+  logoutWithBlacklist 
+} from "../controllers/auth.controller";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router = Router();
@@ -7,10 +15,12 @@ const router = Router();
 // Public routes
 router.post("/signup", register);
 router.post("/login", login);
+router.post("/refresh-token", refreshToken);
 
 // Protected routes (require authentication)
 router.get("/me", requireAuth, getMe);
 router.post("/logout", requireAuth, logout);
+router.post("/logout-all", requireAuth, logoutAll);
 router.post("/logout-secure", requireAuth, logoutWithBlacklist); // Optional secure logout
 
 export default router;
