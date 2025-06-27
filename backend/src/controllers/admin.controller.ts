@@ -736,12 +736,13 @@ export const getAllUsers = async (req: Request, res: Response, next: NextFunctio
     ]);
 
     res.json({
-      success: true,
-      count: users.length,
-      total,
-      page: pageNum,
-      pages: Math.ceil(total / limitNum),
-      data: users
+      users,
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        pages: Math.ceil(total / limitNum)
+      }
     });
   } catch (error) {
     next(error);
