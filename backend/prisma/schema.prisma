@@ -34,6 +34,7 @@ model User {
   SoftVote         SoftVote[]
   PlayerStat       PlayerStat[]
   AuditLog         AuditLog[]
+  blacklistedTokens BlacklistedToken[]
   refreshTokens    RefreshToken[]
 }
 
@@ -247,4 +248,18 @@ enum ActionType {
   UNBLOCK
   APPROVE
   REJECT
+}
+
+model BlacklistedToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  expiresAt DateTime // When the token expires (matches JWT expiration)
+  userId    String   // Reference to user who owns the token
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  reason    String?  // Optional reason for blacklisting (e.g., 'logout', 'password_change')
+
+  @@index([token])
+  @@index([userId])
+  @@index([expiresAt])
 }

@@ -3,14 +3,15 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { JwtPayload } from '../@types/JwtPayload';
 import { AuthRequest } from '../@types/AuthRequest';
+import { isTokenBlacklisted } from '../utils/tokenBlacklist';
 
 // Ensure JWT_SECRET is set
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
-  process.exit(1);
+  throw new Error('JWT_SECRET is not defined');
 }
 
-export const requireAuth = (req: Request, res: Response, next: NextFunction): void => {
+export const requireAuth = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const authHeader = req.headers.authorization;
   
   if (!authHeader?.startsWith('Bearer ')) {
@@ -21,6 +22,13 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction): vo
   const token = authHeader.split(' ')[1];
 
   try {
+    // Check if token is blacklisted
+    const isBlacklisted = await isTokenBlacklisted(token);
+    if (isBlacklisted) {
+      res.status(401).json({ message: 'Token has been revoked' });
+      return;
+    }
+
     const payload = jwt.verify(token, JWT_SECRET) as JwtPayload;
     
     if (!payload.id || !payload.role) {
@@ -33,7 +41,8 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction): vo
       id: payload.id,
       email: payload.email,
       username: payload.username,
-      role: payload.role
+      role: payload.role,
+      fullName: payload.fullName
     };
     
     next();
@@ -46,6 +55,7 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction): vo
         details: error.message 
       });
     } else {
+      console.error('Authentication error:', error);
       res.status(500).json({ message: 'Authentication failed' });
     }
   }
