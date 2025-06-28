@@ -715,6 +715,8 @@ export const getAllUsers = async (req: Request, res: Response, next: NextFunctio
           id: true,
           email: true,
           username: true,
+          fullName: true,
+          status: true,
           role: true,
           createdAt: true,
           updatedAt: true,
