@@ -6,6 +6,7 @@ A TypeScript-based backend service for GameNation, built with Express.js and Pri
 
 - **User Authentication** - JWT-based authentication with role-based access
 - **Achievement System** - Submit, view, and manage gaming achievements with status tracking (PENDING/APPROVED/REJECTED)
+- **Category Management** - Organize achievements into categories with role-based access control
 - **Leaderboards** - Global, game-specific, event-based, and team leaderboards
 - **Events & Teams** - Organize gaming events and team competitions
 - **Admin Dashboard** - Manage users, achievements, and moderation
@@ -33,6 +34,7 @@ backend/
 │   ├── controllers/          # Route logic
 │   │   ├── auth.controller.ts
 │   │   ├── achievement.controller.ts
+│   │   ├── category.controller.ts
 │   │   ├── leaderboard.controller.ts
 │   │   ├── admin.controller.ts
 │   │   └── player.controller.ts
@@ -96,6 +98,13 @@ All API endpoints are prefixed with `/api/v1` for versioning. This allows for fu
 - `GET /api/v1/achievements/:id` - Get achievement by ID
 - `POST /api/v1/achievements` - Submit new achievement (requires auth)
 - `PUT /api/v1/achievements/:id` - Update achievement (owner or admin)
+
+### 📚 Categories
+
+- `GET /api/v1/categories` - List all achievement categories (requires auth)
+- `POST /api/v1/categories` - Create new category (Admin only)
+- `PUT /api/v1/categories/:id` - Update category (Admin only)
+- `DELETE /api/v1/categories/:id` - Delete category (Strict Admin only, only if no achievements are using it)
 
 ### 🏅 Leaderboards
 

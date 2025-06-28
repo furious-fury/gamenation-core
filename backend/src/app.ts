@@ -21,6 +21,7 @@ import teamRoutes from './routes/teams.routes';
 import eventRoutes from './routes/event.routes';
 import adminEventRoutes from './routes/admin/event.routes';
 import playerRoutes from './routes/player.routes';
+import categoryRoutes from './routes/category.routes';
 
 // Prisma client
 import { PrismaClient } from '@prisma/client';
@@ -75,6 +76,7 @@ app.get(API_BASE, (_req, res) => {
         create: `POST ${API_BASE}${ROUTES.GAMES} (Admin only)`
       },
       achievements: `GET ${API_BASE}${ROUTES.ACHIEVEMENTS}`,
+      categories: `GET ${API_BASE}/categories`,
       events: `GET ${API_BASE}${ROUTES.EVENTS}`,
       leaderboard: `GET ${API_BASE}${ROUTES.LEADERBOARD}`,
       teams: `GET ${API_BASE}${ROUTES.TEAMS}`,
@@ -97,6 +99,7 @@ app.use(`${API_BASE}${ROUTES.AUTH}`, authLimiter, authRoutes);
 
 // Public routes (no auth required)
 app.use(`${API_BASE}${ROUTES.GAMES}`, gameRoutes);
+app.use(`${API_BASE}/categories`, categoryRoutes);
 
 // Apply requireAuth middleware to all admin routes
 app.use(`${API_BASE}${ROUTES.ADMIN}`, (req, res, next) => {
