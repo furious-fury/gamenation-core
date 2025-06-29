@@ -116,13 +116,20 @@ export const getMe = async (req: AuthRequest, res: Response, next: NextFunction)
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user?.id },
-      select: {
-        id: true,
-        email: true,
-        username: true,
-        role: true,
-        createdAt: true,
-        updatedAt: true
+      include: {
+        socials: true,
+        achievements: {
+          include: {
+            category: true,
+            votes: true
+          }
+        },
+        votes: true,
+        events: true,
+        softAchievements: true,
+        SoftNomination: true,
+        SoftVote: true,
+        PlayerStat: true
       }
     });
 
@@ -131,7 +138,9 @@ export const getMe = async (req: AuthRequest, res: Response, next: NextFunction)
       return;
     }
 
-    res.json(user);
+    // Remove password from the response
+    const { password, ...userWithoutPassword } = user;
+    res.json(userWithoutPassword);
   } catch (error) {
     next(error);
   }
