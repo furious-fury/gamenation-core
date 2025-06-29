@@ -2,48 +2,77 @@ import rateLimit from 'express-rate-limit';
 import { Request, Response, NextFunction } from 'express';
 import { TooManyRequests } from '../utils/errors';
 
-// Rate limit window in milliseconds (15 minutes)
-const WINDOW_MS = 15 * 60 * 1000; 
+// Rate limit window configurations (in milliseconds)
+const WINDOW_15_MIN = 15 * 60 * 1000; // 15 minutes
+const WINDOW_10_MIN = 10 * 60 * 1000;  // 10 minutes
+const WINDOW_1_MIN = 60 * 1000;        // 1 minute
+const WINDOW_1_HOUR = 60 * 60 * 1000;  // 1 hour
 
-// Default rate limit configuration
-const defaultLimiter = rateLimit({
-  windowMs: WINDOW_MS,
-  max: 100, // limit each IP to 100 requests per windowMs
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-  message: 'Too many requests, please try again later.',
-  handler: (req: Request, res: Response, next: NextFunction) => {
-    next(new TooManyRequests('Too many requests, please try again later.'));
-  }
-});
-
-// Stricter rate limit for authentication endpoints
+/**
+ * 🔴 High Risk - Authentication Routes
+ * 5-10 requests per 10-15 minutes per IP
+ */
 const authLimiter = rateLimit({
-  windowMs: WINDOW_MS,
-  max: 10, // limit each IP to 10 requests per windowMs for auth endpoints
-  message: 'Too many attempts, please try again later.',
+  windowMs: WINDOW_10_MIN,
+  max: 10, // 10 requests per 10 minutes per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many login attempts, please try again later.',
   handler: (req: Request, res: Response, next: NextFunction) => {
-    next(new TooManyRequests('Too many attempts, please try again later.'));
+    next(new TooManyRequests('Too many login attempts, please try again in 10 minutes.'));
   }
 });
 
-// Stricter rate limit for API endpoints
-const apiLimiter = rateLimit({
-  windowMs: WINDOW_MS,
-  max: 200, // limit each IP to 200 requests per windowMs for API endpoints
-  message: 'Too many API requests, please try again later.'
+/**
+ * 🟠 Medium Risk - Vote/Nomination Routes
+ * 20-30 requests per minute per user ID
+ */
+const voteNominationLimiter = rateLimit({
+  windowMs: WINDOW_1_MIN,
+  max: 25, // 25 requests per minute per user
+  keyGenerator: (req) => {
+    // Use user ID if authenticated, fallback to IP
+    return (req as any).user?.id || req.ip;
+  },
+  message: 'Too many votes/nominations, please slow down.'
 });
 
-// Very strict rate limit for sensitive operations
-const sensitiveLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5, // limit each IP to 5 requests per hour for sensitive operations
-  message: 'Too many attempts, please try again in an hour.'
+/**
+ * 🟠 Medium Risk - Submission Routes
+ * 5-10 requests per hour per user
+ */
+const submissionLimiter = rateLimit({
+  windowMs: WINDOW_1_HOUR,
+  max: 8, // 8 submissions per hour per user
+  keyGenerator: (req) => (req as any).user?.id || req.ip,
+  message: 'Too many submissions, please try again later.'
+});
+
+/**
+ * 🟢 Low Risk - Public Read Routes
+ * 60-100 requests per minute per IP
+ */
+const readLimiter = rateLimit({
+  windowMs: WINDOW_1_MIN,
+  max: 80, // 80 requests per minute per IP
+  message: 'Too many requests, please slow down.'
+});
+
+/**
+ * 🔴 High Risk - Admin Routes
+ * 2-5 requests per second per user/IP
+ */
+const adminLimiter = rateLimit({
+  windowMs: 1000, // 1 second
+  max: 3, // 3 requests per second
+  keyGenerator: (req) => (req as any).user?.id || req.ip,
+  message: 'Too many admin requests, please slow down.'
 });
 
 export {
-  defaultLimiter,
   authLimiter,
-  apiLimiter,
-  sensitiveLimiter
+  voteNominationLimiter as voteLimiter,
+  submissionLimiter,
+  readLimiter,
+  adminLimiter
 };

@@ -1,5 +1,6 @@
 // src/middlewares/admin.middleware.ts
 import { Response, NextFunction } from 'express';
+import { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../@types/AuthRequest';
 
@@ -21,7 +22,7 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
       return;
     }
 
-    if (user.role !== 'ADMIN' && user.role !== 'MODERATOR') {
+    if (user.role !== Role.ADMIN && user.role !== Role.MODERATOR) {
       res.status(403).json({ message: 'Admin or moderator access required' });
       return;
     }
@@ -52,7 +53,7 @@ console.log('User role from DB:', req.user?.role);
       return;
     }
 
-    if (user.role !== 'ADMIN') {
+    if (user.role !== Role.ADMIN) {
       res.status(403).json({ message: 'Admin access required' });
       return;
     }

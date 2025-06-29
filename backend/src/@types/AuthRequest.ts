@@ -1,5 +1,5 @@
 import { Request } from "express";
-
+import { Role } from "@prisma/client";
 
 // Extend Express Request type to include user
 export interface AuthRequest extends Request {
@@ -8,6 +8,6 @@ export interface AuthRequest extends Request {
     email: string;
     username: string;
     fullName: string;
-    role: string;
+    role: Role;
   };
 }

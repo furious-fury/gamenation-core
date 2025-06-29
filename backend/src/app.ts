@@ -6,7 +6,7 @@ import helmet from 'helmet';
 import { errorHandler } from './middlewares/errorHandler';
 import { requireAuth } from './middlewares/requireAuth';
 import { requireAdmin } from './middlewares/admin.middleware';
-import { defaultLimiter, authLimiter, apiLimiter, sensitiveLimiter } from './middlewares/rateLimiter'
+import { authLimiter, voteLimiter, submissionLimiter, readLimiter, adminLimiter } from './middlewares/rateLimiter'
 import { API_BASE, ROUTES } from './constants/api';
 
 // Import routes
@@ -47,10 +47,7 @@ app.use(morgan('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Apply rate limiting to all routes
-app.use(defaultLimiter);
-
-// Health check route
+// Health check route (no rate limiting)
 app.get('/', (_req, res) => {
   res.json({ 
     message: 'Welcome to GameNationAfrica API',
@@ -91,13 +88,18 @@ app.get(API_BASE, (_req, res) => {
   });
 });
 
-// Apply API rate limiting to all API routes
-app.use(API_BASE, apiLimiter);
+// Apply read rate limiting to public read routes
+app.use([
+  `${API_BASE}${ROUTES.GAMES}`,
+  `${API_BASE}/categories`,
+  `${API_BASE}${ROUTES.ACHIEVEMENTS}`,
+  `${API_BASE}${ROUTES.LEADERBOARD}`
+], readLimiter);
 
-// Auth routes (public)
+// Auth routes (with strict rate limiting)
 app.use(`${API_BASE}${ROUTES.AUTH}`, authLimiter, authRoutes);
 
-// Public routes (no auth required)
+// Public routes (with read rate limiting)
 app.use(`${API_BASE}${ROUTES.GAMES}`, gameRoutes);
 app.use(`${API_BASE}/categories`, categoryRoutes);
 
@@ -114,24 +116,53 @@ app.use(`${API_BASE}${ROUTES.ADMIN}`, (req, res, next) => {
   });
 });
 
-// Admin routes (protected by requireAuth)
-app.use(`${API_BASE}${ROUTES.ADMIN}`, adminRoutes);
-app.use(`${API_BASE}${ROUTES.ADMIN}${ROUTES.EVENTS}`, adminEventRoutes);
+// Admin routes (with admin rate limiting)
+app.use(`${API_BASE}${ROUTES.ADMIN}`, adminLimiter, adminRoutes);
+app.use(`${API_BASE}${ROUTES.ADMIN}${ROUTES.EVENTS}`, adminLimiter, adminEventRoutes);
 
-// Audit routes (admin only)
-app.use(`${API_BASE}/audit`, requireAuth, auditRoutes);
+// Audit routes (admin only with admin rate limiting)
+app.use(`${API_BASE}/audit`, requireAuth, adminLimiter, auditRoutes);
 
-// Apply sensitive rate limiting to specific routes
-app.use(`${API_BASE}${ROUTES.ADMIN}/users`, requireAuth, requireAdmin, sensitiveLimiter);
-app.use(`${API_BASE}${ROUTES.ADMIN}/achievements`, requireAuth, requireAdmin, sensitiveLimiter);
+// Admin user and achievement routes with admin rate limiting
+app.use(`${API_BASE}${ROUTES.ADMIN}/users`, requireAuth, requireAdmin, adminLimiter);
+app.use(`${API_BASE}${ROUTES.ADMIN}/achievements`, requireAuth, requireAdmin, adminLimiter);
 
-// Other feature routes (protected)
-app.use(`${API_BASE}${ROUTES.ACHIEVEMENTS}`, requireAuth, achievementsRoutes);
-app.use(`${API_BASE}${ROUTES.SOFT_ACHIEVEMENTS}`, requireAuth, softAchievementRoutes);
-app.use(`${API_BASE}${ROUTES.LEADERBOARD}`, requireAuth, leaderboardRoutes);
-app.use(`${API_BASE}${ROUTES.TEAMS}`, requireAuth, teamRoutes);
-app.use(`${API_BASE}${ROUTES.EVENTS}`, requireAuth, eventRoutes);
-app.use(`${API_BASE}${ROUTES.PLAYERS}`, requireAuth, playerRoutes);
+// Other feature routes with appropriate rate limiting
+app.use(`${API_BASE}${ROUTES.ACHIEVEMENTS}`, [
+  requireAuth,
+  // Apply submission limiter to POST/PUT/DELETE methods
+  (req: Request, res: Response, next: NextFunction) => {
+    if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
+      return submissionLimiter(req, res, next);
+    }
+    next();
+  },
+  achievementsRoutes
+]);
+
+// Apply vote limiter to voting endpoints
+app.use(`${API_BASE}${ROUTES.ACHIEVEMENTS}/:id/vote`, requireAuth, voteLimiter);
+
+// Apply submission limiter to soft achievement nominations
+app.use(`${API_BASE}${ROUTES.SOFT_ACHIEVEMENTS}`, [
+  requireAuth,
+  (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'POST' || req.method === 'PUT') {
+      return submissionLimiter(req, res, next);
+    }
+    next();
+  },
+  softAchievementRoutes
+]);
+
+// Apply vote limiter to soft achievement voting
+app.use(`${API_BASE}${ROUTES.SOFT_ACHIEVEMENTS}/:id/vote`, requireAuth, voteLimiter);
+
+// Other read-only or less sensitive routes with read limiter
+app.use(`${API_BASE}${ROUTES.LEADERBOARD}`, requireAuth, readLimiter, leaderboardRoutes);
+app.use(`${API_BASE}${ROUTES.TEAMS}`, requireAuth, readLimiter, teamRoutes);
+app.use(`${API_BASE}${ROUTES.EVENTS}`, requireAuth, readLimiter, eventRoutes);
+app.use(`${API_BASE}${ROUTES.PLAYERS}`, requireAuth, readLimiter, playerRoutes);
 
 // Test cleanup route
 if (process.env.NODE_ENV === 'test') {

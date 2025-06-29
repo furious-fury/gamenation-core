@@ -1,6 +1,7 @@
 // src/middlewares/requireAuth.ts
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { Role } from '@prisma/client';
 import { JwtPayload } from '../@types/JwtPayload';
 import { AuthRequest } from '../@types/AuthRequest';
 import { isTokenBlacklisted } from '../utils/tokenBlacklist';
@@ -69,7 +70,8 @@ declare global {
         id: string;
         email: string;
         username: string;
-        role: string;
+        fullName: string;
+        role: Role;
       };
     }
   }
