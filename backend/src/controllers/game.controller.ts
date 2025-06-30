@@ -72,6 +72,7 @@ export const gameController = {
           publisher: true,
           releaseYear: true,
           isActive: true,
+          createdAt: true,
           _count: {
             select: {
               achievements: true,
