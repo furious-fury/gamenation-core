@@ -10,6 +10,9 @@ import {
   revokeRefreshToken,
   revokeAllUserRefreshTokens 
 } from "../utils/tokens";
+import { forgotPasswordSchema, resetPasswordSchema } from '../validators/auth.validator.';
+import { createPasswordResetToken, validatePasswordResetToken, markTokenAsUsed } from '../utils/passwordReset';
+import { sendPasswordResetEmail } from '../services/email.service';
 
 const prisma = new PrismaClient();
 
@@ -210,24 +213,116 @@ export const logoutAll = async (req: AuthRequest, res: Response, next: NextFunct
   }
 };
 
-export const logoutWithBlacklist = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const logoutWithBlacklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
+    const userId = req.user?.id;
     
-    if (token) {
-      // Add token to blacklist in database
-      // await prisma.blacklistedToken.create({
-      //   data: {
-      //     token,
-      //     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days
-      //   }
-      // });
+    if (!userId) {
+      res.status(401).json({ message: 'Not authenticated' });
+      return;
     }
 
-    // Clear the token from client
-    res.clearCookie('token');
-    res.json({ message: 'Successfully logged out from all devices' });
+    // Add the current token to the blacklist
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      
+      await prisma.blacklistedToken.create({
+        data: {
+          token,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+          reason: 'User initiated logout',
+          userId
+        }
+      });
+    }
+
+    // Revoke all refresh tokens for this user
+    await revokeAllUserRefreshTokens(userId);
+    
+    res.status(200).json({ message: 'Logged out successfully' });
   } catch (error) {
+    next(error);
+  }
+};
+
+export const forgotPassword = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    // Validate request body
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: 'Invalid email address' });
+      return;
+    }
+
+    const { email } = parsed.data;
+
+    // Find user by email (case-insensitive search)
+    const user = await prisma.user.findFirst({
+      where: { 
+        email: { equals: email, mode: 'insensitive' } 
+      },
+    });
+
+    // For security, we don't reveal if the email exists or not
+    if (user) {
+      // Generate a password reset token
+      const { token } = await createPasswordResetToken(user.id);
+      
+      // Send password reset email
+      await sendPasswordResetEmail(user.email, token, user.id);
+    }
+
+    // Always return success to prevent user enumeration
+    res.status(200).json({
+      message: 'If an account with that email exists, a password reset link has been sent',
+    });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    next(error);
+  }
+};
+
+export const resetPassword = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    // Validate request body
+    const parsed = resetPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ 
+        message: 'Invalid request data',
+        errors: parsed.error.format() 
+      });
+      return;
+    }
+
+    const { token, password } = parsed.data;
+
+    // Verify the token
+    const user = await validatePasswordResetToken(token);
+    if (!user) {
+      res.status(400).json({ message: 'Invalid or expired token' });
+      return;
+    }
+
+    // Hash the new password
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    // Update the user's password
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword },
+    });
+
+    // Mark the token as used
+    await markTokenAsUsed(token);
+
+    // Revoke all refresh tokens for this user (security measure)
+    await revokeAllUserRefreshTokens(user.id);
+
+    res.status(200).json({ message: 'Password reset successful' });
+  } catch (error) {
+    console.error('Reset password error:', error);
     next(error);
   }
 };

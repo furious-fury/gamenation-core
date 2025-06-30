@@ -91,6 +91,13 @@ All API endpoints are prefixed with `/api/v1` for versioning. This allows for fu
 - `GET /api/v1/auth/me` - Get current user profile (requires auth)
 - `POST /api/v1/auth/logout` - Logout user
 - `POST /api/v1/auth/logout-secure` - Logout user and blacklist token
+- `POST /api/v1/auth/forgot-password` - Request password reset
+  - Request body: `{ "email": "user@example.com" }`
+  - Returns: `{ "message": "If an account with that email exists, a password reset link has been sent" }`
+- `POST /api/v1/auth/reset-password` - Reset password
+  - Request body: `{ "token": "reset-token-from-email", "password": "NewSecurePassword123!" }`
+  - Password requirements: At least 8 characters, 1 uppercase, 1 lowercase, 1 number, 1 special character
+  - Returns: `{ "message": "Password reset successful" }`
 
 ### 🏆 Achievements
 

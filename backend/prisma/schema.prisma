@@ -35,7 +35,8 @@ model User {
   PlayerStat       PlayerStat[]
   AuditLog         AuditLog[]
   blacklistedTokens BlacklistedToken[]
-  refreshTokens    RefreshToken[]
+  refreshTokens     RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 model RefreshToken {
@@ -48,6 +49,19 @@ model RefreshToken {
   revokedAt    DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  @@index([token])
+  @@map("password_reset_tokens")
 
   @@index([userId])
 }
