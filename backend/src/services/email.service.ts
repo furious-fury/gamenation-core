@@ -1,7 +1,5 @@
 import nodemailer from 'nodemailer';
-import { PrismaClient, User } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { User } from '@prisma/client';
 
 // Create a test account if in development
 const createTestAccount = async () => {

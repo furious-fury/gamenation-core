@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma";
 import { registerSchema, loginSchema, refreshTokenSchema } from '../validators/auth.validator';
 import { AuthRequest } from "../@types/AuthRequest";
 import { 
@@ -13,8 +13,6 @@ import {
 import { forgotPasswordSchema, resetPasswordSchema } from '../validators/auth.validator';
 import { createPasswordResetToken, validatePasswordResetToken, markTokenAsUsed } from '../utils/passwordReset';
 import { sendPasswordResetEmail, sendWelcomeEmail } from '../services/email.service';
-
-const prisma = new PrismaClient();
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   const parsed = registerSchema.safeParse(req.body);

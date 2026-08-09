@@ -1,8 +1,6 @@
 import { randomBytes } from 'crypto';
 import { promisify } from 'util';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 
 const randomBytesAsync = promisify(randomBytes);
 const TOKEN_BYTES = 32; // 32 bytes = 64 hex characters

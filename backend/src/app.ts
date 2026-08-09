@@ -23,11 +23,8 @@ import adminEventRoutes from './routes/admin/event.routes';
 import playerRoutes from './routes/player.routes';
 import categoryRoutes from './routes/category.routes';
 
-// Prisma client
-import { PrismaClient } from '@prisma/client';
-
-// Prisma instance
-const prisma = new PrismaClient();
+// Prisma client (shared singleton)
+import { prisma } from './lib/prisma';
 
 // Initialize app
 export const app = express();

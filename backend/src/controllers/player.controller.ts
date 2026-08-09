@@ -1,8 +1,6 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { PlayerService } from '../services/player.service';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 
 export class PlayerController {
   /**
