@@ -35,8 +35,6 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
 
 export const requireStrictAdmin = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    console.log('User from token:', req.user);
-console.log('User role from DB:', req.user?.role);
     if (!req.user) {
       res.status(401).json({ message: 'Authentication required' });
       return;
