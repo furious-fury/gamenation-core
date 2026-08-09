@@ -67,11 +67,16 @@ export const getEvent = async (req: Request, res: Response, next: NextFunction) 
 // Create event (admin only)
 export const createEvent = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const { name, description, startDate, endDate, location } = req.body;
+    const { name, description, startDate, endDate, location, gameId } = req.body;
     const userId = req.user?.id;
 
     if (!userId) {
       res.status(401).json({ message: 'Authentication required' });
+      return;
+    }
+
+    if (!gameId) {
+      res.status(400).json({ message: 'gameId is required' });
       return;
     }
 
@@ -83,6 +88,7 @@ export const createEvent = async (req: AuthRequest, res: Response, next: NextFun
         endDate: endDate ? new Date(endDate) : null,
         location,
         userId,
+        gameId,
       },
       include: {
         user: {
