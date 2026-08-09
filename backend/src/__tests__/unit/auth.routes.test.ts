@@ -29,37 +29,25 @@ jest.mock('../../middlewares/requireAuth', () => ({
 // Import the routes after setting up the mock
 import authRoutes from '../../routes/auth.routes';
 
-// Mock the auth controller
+// Mock the auth controller. Every handler that auth.routes imports must be
+// stubbed here, otherwise route registration receives `undefined` and throws.
 jest.mock('../../controllers/auth.controller', () => {
-  const mockResponse = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    cookie: jest.fn().mockReturnThis(),
-    clearCookie: jest.fn().mockReturnThis()
+  const mockUser = {
+    id: '1',
+    email: 'test@example.com',
+    username: 'testuser',
+    role: 'PLAYER' as Role,
   };
 
   return {
-    register: jest.fn((_req: Request, res: Response) => 
-      res.status(201).json({ 
-        token: 'test-token', 
-        user: { 
-          id: '1', 
-          email: 'test@example.com',
-          username: 'testuser',
-          role: 'PLAYER' as Role
-        } 
-      })
+    register: jest.fn((_req: Request, res: Response) =>
+      res.status(201).json({ token: 'test-token', user: mockUser })
     ),
-    login: jest.fn((_req: Request, res: Response) => 
-      res.status(200).json({ 
-        token: 'test-token', 
-        user: { 
-          id: '1', 
-          email: 'test@example.com',
-          username: 'testuser',
-          role: 'PLAYER' as Role
-        } 
-      })
+    login: jest.fn((_req: Request, res: Response) =>
+      res.status(200).json({ token: 'test-token', user: mockUser })
+    ),
+    refreshToken: jest.fn((_req: Request, res: Response) =>
+      res.status(200).json({ accessToken: 'new-access-token', expiresIn: 3600 })
     ),
     getMe: jest.fn((req: Request, res: Response) => {
       if ((req as any).user) {
@@ -67,12 +55,21 @@ jest.mock('../../controllers/auth.controller', () => {
       }
       return res.status(401).json({ message: 'Not authenticated' });
     }),
-    logout: jest.fn((_req: Request, res: Response) => 
+    logout: jest.fn((_req: Request, res: Response) =>
       res.status(200).json({ message: 'Logged out' })
     ),
-    logoutWithBlacklist: jest.fn((_req: Request, res: Response) => 
+    logoutAll: jest.fn((_req: Request, res: Response) =>
+      res.status(200).json({ message: 'Logged out of all devices' })
+    ),
+    logoutWithBlacklist: jest.fn((_req: Request, res: Response) =>
       res.status(200).json({ message: 'Logged out securely' })
-    )
+    ),
+    forgotPassword: jest.fn((_req: Request, res: Response) =>
+      res.status(200).json({ message: 'If an account exists, a reset link was sent' })
+    ),
+    resetPassword: jest.fn((_req: Request, res: Response) =>
+      res.status(200).json({ message: 'Password reset successful' })
+    ),
   };
 });
 
@@ -162,7 +159,7 @@ describe('Auth Routes', () => {
         .set('Authorization', 'Bearer valid-token');
 
       expect(response.status).toBe(200);
-      expect(response.body).toHaveProperty('message', 'Logged out securely');
+      expect(response.body).toHaveProperty('message', 'Logged out of all devices');
     });
   });
 });
