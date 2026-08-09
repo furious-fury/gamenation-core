@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, User } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -35,14 +35,21 @@ const createTransporter = async () => {
     }
   }
 
-  // Production/fallback configuration
+  // Production configuration — credentials must come from the environment.
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE } = process.env;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+    throw new Error(
+      'SMTP is not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASS in the environment.'
+    );
+  }
+
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.ethereal.email',
-    port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: process.env.SMTP_SECURE === 'true',
+    host: SMTP_HOST,
+    port: parseInt(SMTP_PORT || '587'),
+    secure: SMTP_SECURE === 'true',
     auth: {
-      user: process.env.SMTP_USER || 'user',
-      pass: process.env.SMTP_PASS || 'pass',
+      user: SMTP_USER,
+      pass: SMTP_PASS,
     },
   });
 };
@@ -103,6 +110,69 @@ export const sendEmail = async ({ to, subject, html }: EmailOptions) => {
     console.error('Failed to send email:', error);
     throw new Error('Failed to send email');
   }
+};
+
+/**
+ * Sends a welcome email to a new user
+ * @param user The user object containing name and email
+ * @param tempPassword Optional temporary password if account was created by admin
+ */
+export const sendWelcomeEmail = async (user: Pick<User, 'email' | 'fullName' | 'username'>, tempPassword?: string) => {
+  const subject = '🎉 Welcome to GameNation!';
+  
+  // Create a personalized welcome message
+  const welcomeMessage = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+      <div style="background-color: #4F46E5; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">
+        <h1 style="color: white; margin: 0;">Welcome to GameNation!</h1>
+      </div>
+      
+      <div style="padding: 20px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
+        <p>Hi ${user.fullName || user.username},</p>
+        
+        <p>Thank you for joining GameNation! We're excited to have you on board.</p>
+        
+        <p>Your account details:</p>
+        <ul>
+          <li><strong>Username:</strong> ${user.username}</li>
+          <li><strong>Email:</strong> ${user.email}</li>
+          ${tempPassword ? `<li><strong>Temporary Password:</strong> ${tempPassword}</li>` : ''}
+        </ul>
+        
+        ${tempPassword ? `
+        <div style="background-color: #FEF3C7; padding: 12px; border-radius: 4px; margin: 16px 0;">
+          <p style="margin: 0;">
+            <strong>Important:</strong> Please change your password after logging in for the first time.
+          </p>
+        </div>
+        ` : ''}
+        
+        <div style="text-align: center; margin: 24px 0;">
+          <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/login" 
+             style="background-color: #4F46E5; color: white; padding: 12px 24px; 
+                    text-decoration: none; border-radius: 4px; font-weight: bold;">
+            Get Started
+          </a>
+        </div>
+        
+        <p>If you have any questions, feel free to reply to this email or contact our support team.</p>
+        
+        <p>Happy gaming!<br>The GameNation Team</p>
+        
+        <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;">
+        
+        <p style="color: #6B7280; font-size: 12px; margin: 0;">
+          This is an automated message. Please do not reply directly to this email.
+        </p>
+      </div>
+    </div>
+  `;
+
+  return sendEmail({
+    to: user.email,
+    subject,
+    html: welcomeMessage
+  });
 };
 
 export const sendAccountDeletionEmail = async (email: string, reason: string) => {

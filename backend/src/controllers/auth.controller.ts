@@ -12,7 +12,7 @@ import {
 } from "../utils/tokens";
 import { forgotPasswordSchema, resetPasswordSchema } from '../validators/auth.validator.';
 import { createPasswordResetToken, validatePasswordResetToken, markTokenAsUsed } from '../utils/passwordReset';
-import { sendPasswordResetEmail } from '../services/email.service';
+import { sendPasswordResetEmail, sendWelcomeEmail } from '../services/email.service';
 
 const prisma = new PrismaClient();
 
@@ -39,7 +39,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const hashed = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, 10);
   
   try {
     const user = await prisma.user.create({
@@ -47,8 +47,19 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         email,
         username,
         fullName,
-        password: hashed,
+        password: hashedPassword,
+        role: 'PLAYER' as const,
       },
+    });
+
+    // Send welcome email (don't await to avoid blocking the response)
+    sendWelcomeEmail({
+      email: user.email,
+      username: user.username,
+      fullName: user.fullName || ''
+    }).catch(error => {
+      console.error('Failed to send welcome email:', error);
+      // Don't fail the request if email sending fails
     });
 
     const accessToken = generateAccessToken(user);
