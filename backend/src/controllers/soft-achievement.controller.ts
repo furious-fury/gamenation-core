@@ -1,8 +1,6 @@
 // src/controllers/soft-achievement.controller.ts
 import { Request, Response, NextFunction } from 'express';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 
 export const getNominations = async (
   req: Request,

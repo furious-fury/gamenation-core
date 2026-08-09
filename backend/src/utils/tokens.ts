@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 const JWT_SECRET = process.env.JWT_SECRET!;
 
 // Generate access token (1 hour expiry)

@@ -1,7 +1,6 @@
-import { PrismaClient, ActionType } from '@prisma/client';
+import { ActionType } from '@prisma/client';
 import { Request } from 'express';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 
 type AuditLogData = {
   action: ActionType;

@@ -29,6 +29,23 @@ export default tseslint.config(
       '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
       // Downgrade for now; we'll convert @ts-ignore -> @ts-expect-error later.
       '@typescript-eslint/ban-ts-comment': 'warn',
+      // Enforce the shared Prisma singleton — a new PrismaClient() per module
+      // exhausts the connection pool. Import { prisma } from src/lib/prisma.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='PrismaClient']",
+          message:
+            'Do not instantiate PrismaClient directly. Import the shared singleton: import { prisma } from "@/lib/prisma".',
+        },
+      ],
+    },
+  },
+  {
+    // The singleton itself and standalone scripts (seed) may construct a client.
+    files: ['src/lib/prisma.ts', 'prisma/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
   // Prettier last so it can turn off any formatting-related lint rules.
