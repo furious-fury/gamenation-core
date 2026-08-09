@@ -162,14 +162,18 @@ export const getMe = async (req: AuthRequest, res: Response, next: NextFunction)
 
 export const logout = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const authHeader = req.headers.authorization;
-    
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
-      await revokeRefreshToken(token);
+    // Revoke the refresh token supplied in the body. The Authorization header
+    // carries the short-lived *access* JWT, not the DB-backed refresh token, so
+    // revoking the header value never matched anything (and threw).
+    const parsed = refreshTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: 'Refresh token is required' });
+      return;
     }
-    
-    res.json({ message: 'Successfully logged out' });
+
+    await revokeRefreshToken(parsed.data.refreshToken);
+
+    res.status(200).json({ message: 'Successfully logged out' });
   } catch (error) {
     next(error);
   }
