@@ -101,17 +101,8 @@ app.use(`${API_BASE}${ROUTES.GAMES}`, gameRoutes);
 app.use(`${API_BASE}/categories`, categoryRoutes);
 
 // Apply requireAuth middleware to all admin routes
-app.use(`${API_BASE}${ROUTES.ADMIN}`, (req, res, next) => {
-  console.log('Applying requireAuth to:', req.originalUrl);
-  requireAuth(req, res, (err?: any) => {
-    if (err) {
-      console.error('Auth error:', err);
-      return res.status(401).json({ message: 'Authentication failed' });
-    }
-    console.log('User authenticated:', (req as any).user);
-    next();
-  });
-});
+// (requireAuth already responds with 401 on failure, so no wrapper is needed)
+app.use(`${API_BASE}${ROUTES.ADMIN}`, requireAuth);
 
 // Admin routes (with admin rate limiting)
 app.use(`${API_BASE}${ROUTES.ADMIN}`, adminLimiter, adminRoutes);
