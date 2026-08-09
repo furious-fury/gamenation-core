@@ -2,16 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AchievementStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { sendAccountDeletionEmail } from '../services/email.service';
-
-// Custom interface for authenticated requests
-interface AuthRequest extends Request {
-  user?: {
-    id: string;
-    email: string;
-    username: string;
-    role: string;
-  };
-}
+import { AuthRequest } from '../@types/AuthRequest';
 
 // Get all pending achievements for admin review
 export const getPendingAchievements = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -844,9 +835,12 @@ export const deleteUser = async (req: AuthRequest, res: Response, next: NextFunc
       return;
     }
 
-    // Prevent deleting other admins unless you're a super admin
-    if (userToDelete.role === 'ADMIN' && req.user?.role !== 'SUPER_ADMIN') {
-      res.status(403).json({ message: 'Only super admins can delete other admin accounts' });
+    // Admin accounts cannot be deleted. A 'SUPER_ADMIN' tier was referenced here
+    // but never existed in the Role enum, so this check always blocked admin
+    // deletion — behavior is preserved intentionally. Revisit if/when a
+    // super-admin role is introduced (see PRD open questions).
+    if (userToDelete.role === 'ADMIN') {
+      res.status(403).json({ message: 'Admin accounts cannot be deleted' });
       return;
     }
 

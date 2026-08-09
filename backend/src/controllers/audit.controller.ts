@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { getAuditLogs } from '../middlewares/audit.middleware';
-import { requireAdmin } from '../middlewares/admin.middleware';
+import { AuditService } from '../services/audit.service';
 
 export const AuditController = {
   /**
