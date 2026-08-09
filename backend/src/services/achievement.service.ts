@@ -49,7 +49,9 @@ export function listAchievements(filters: {
   return prisma.achievement.findMany({ 
     where: {
       status,
-      ...(game && { game: { contains: game, mode: 'insensitive' } }),
+      // `game` is a relation to the Game model, not a scalar string — filter by
+      // the related game's title rather than a (type-invalid) top-level contains.
+      ...(game && { game: { title: { contains: game, mode: 'insensitive' } } }),
       ...(categoryId && { categoryId }),
       ...(userId && { userId })
     },
