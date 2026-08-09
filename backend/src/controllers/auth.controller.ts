@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import { PrismaClient } from "@prisma/client";
-import { registerSchema, loginSchema, refreshTokenSchema } from '../validators/auth.validator.';
+import { registerSchema, loginSchema, refreshTokenSchema } from '../validators/auth.validator';
 import { AuthRequest } from "../@types/AuthRequest";
 import { 
   generateAccessToken, 
@@ -10,7 +10,7 @@ import {
   revokeRefreshToken,
   revokeAllUserRefreshTokens 
 } from "../utils/tokens";
-import { forgotPasswordSchema, resetPasswordSchema } from '../validators/auth.validator.';
+import { forgotPasswordSchema, resetPasswordSchema } from '../validators/auth.validator';
 import { createPasswordResetToken, validatePasswordResetToken, markTokenAsUsed } from '../utils/passwordReset';
 import { sendPasswordResetEmail, sendWelcomeEmail } from '../services/email.service';
 
