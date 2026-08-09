@@ -55,8 +55,12 @@ jspm_packages/
 .env
 .env.local
 .env.development.local
+.env.test
 .env.test.local
 .env.production.local
+# keep redacted example env files tracked
+!.env.example
+!.env.test.example
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -163,7 +167,10 @@ Thumbs.db
 *.db
 
 # Prisma
-prisma/migrations/
+# NOTE: prisma/migrations/ is intentionally tracked — migrations must be in VCS
+# for reproducible deploys. Only ignore the local SQLite dev artifacts.
+prisma/*.db
+prisma/*.db-journal
 
 # Testing
 test-results/
