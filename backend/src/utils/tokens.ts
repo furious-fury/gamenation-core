@@ -52,15 +52,18 @@ export const verifyRefreshToken = async (token: string) => {
   return refreshToken.user;
 };
 
-// Revoke a refresh token
-export const revokeRefreshToken = async (token: string) => {
-  return prisma.refreshToken.update({
-    where: { token },
+// Revoke a refresh token. Uses updateMany so an unknown or already-revoked
+// token is a no-op (returns false) instead of throwing P2025 — logout is
+// idempotent and must never 500 on a stale token.
+export const revokeRefreshToken = async (token: string): Promise<boolean> => {
+  const result = await prisma.refreshToken.updateMany({
+    where: { token, revoked: false },
     data: {
       revoked: true,
       revokedAt: new Date(),
     },
   });
+  return result.count > 0;
 };
 
 // Revoke all refresh tokens for a user
