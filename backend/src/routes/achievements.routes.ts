@@ -8,10 +8,8 @@ import {
 
 const router = Router();
 
-//Protect all achievement routes
-router.use(requireAuth);
-
-router.post('/submit', submitAchievement);
+// Reads are public (see optionalAuth mount in app.ts); writes require auth.
+router.post('/submit', requireAuth, submitAchievement);
 router.get('/', listAllAchievements);
 router.get('/:id', getAchievement);
 

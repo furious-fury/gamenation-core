@@ -45,10 +45,12 @@ export async function listAllAchievements(
 ): Promise<void> {
   try {
     const { game, categoryId, userId, status } = req.query;
-    
-    // Allow status filtering for all authenticated users
+
+    // This route is public (optionalAuth). Anonymous callers may only see
+    // APPROVED achievements; status filtering is limited to authenticated users
+    // (the service defaults to APPROVED when statusFilter is undefined).
     let statusFilter: 'APPROVED' | 'PENDING' | 'REJECTED' | undefined;
-    if (status === 'PENDING' || status === 'APPROVED' || status === 'REJECTED') {
+    if (req.user && (status === 'PENDING' || status === 'APPROVED' || status === 'REJECTED')) {
       statusFilter = status;
     }
 

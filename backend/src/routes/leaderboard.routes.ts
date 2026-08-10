@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { requireAuth } from "../middlewares/requireAuth";
 import {
   getGlobalLeaderboard,
   getGameLeaderboard,
@@ -9,9 +8,7 @@ import {
 
 const router = Router();
 
-// Protect all leaderboard routes
-router.use(requireAuth);
-
+// Leaderboards are public (read-only, no per-user data).
 // Define routes
 router.get("/global", getGlobalLeaderboard);
 router.get("/game/:game", getGameLeaderboard);
