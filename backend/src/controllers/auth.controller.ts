@@ -12,6 +12,7 @@ import {
 } from "../utils/tokens";
 import { forgotPasswordSchema, resetPasswordSchema } from '../validators/auth.validator';
 import { createPasswordResetToken, validatePasswordResetToken, markTokenAsUsed } from '../utils/passwordReset';
+import { addToBlacklist } from '../utils/tokenBlacklist';
 import { sendPasswordResetEmail, sendWelcomeEmail } from '../services/email.service';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
@@ -235,19 +236,14 @@ export const logoutWithBlacklist = async (req: AuthRequest, res: Response, next:
       return;
     }
 
-    // Add the current token to the blacklist
+    // Blacklist the current access token until its natural expiry. Using
+    // addToBlacklist derives expiresAt from the token's `exp` claim (~1h) instead
+    // of a hardcoded 7-day window, so the blacklist table doesn't accumulate
+    // entries that outlive the tokens they cover.
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split(' ')[1];
-      
-      await prisma.blacklistedToken.create({
-        data: {
-          token,
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
-          reason: 'User initiated logout',
-          userId
-        }
-      });
+      await addToBlacklist(token, 'User initiated logout');
     }
 
     // Revoke all refresh tokens for this user
