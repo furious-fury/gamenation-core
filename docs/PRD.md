@@ -52,18 +52,22 @@ celebrated, and ranked.*
 
 ## 3. Personas & roles
 
-The system implements a three-tier RBAC model (`Role` enum: `PLAYER`, `MODERATOR`, `ADMIN`).
+The system implements a three-tier RBAC model (`Role` enum: `PLAYER`, `MODERATOR`, `ADMIN`),
+with a **`SUPER_ADMIN` tier planned** (see §9 and the Roadmap).
 
 | Persona | Role | Needs |
 |---|---|---|
 | **The Gamer** | `PLAYER` | Build a profile, submit achievements, see where they rank, get recognized. |
 | **The Moderator** | `MODERATOR` | Review submissions, manage soft achievements & nominations, run events. |
 | **The Admin** | `ADMIN` | Full control: users, roles, games, moderation, system stats. |
-| **The Visitor** | (unauthenticated) | Browse public profiles, games, leaderboards, and approved achievements. |
+| **The Super Admin** | `SUPER_ADMIN` *(planned)* | Everything an admin can do, plus delete/appoint other admins. Requires a schema migration to add the role. |
+| **The Visitor** | (unauthenticated) | Browse public profiles, share-linked achievements, game pages, and leaderboards. |
 
-**[DECISION NEEDED]:** Which surfaces are truly public vs. auth-gated? Today the API gates most
-read routes (leaderboard, events, players) behind `requireAuth`, which conflicts with the goal of
-public recognition/SEO. See Improvement Plan §Auth.
+**Read-access decision (resolved):** public **profiles**, public **achievement share-links**,
+**game pages**, and **leaderboards** are viewable without auth — they back both the mobile app's
+public views and the web landing/share pages. Submission, voting, nominating, and all admin/mod
+actions stay authenticated. This reverses the current API default (most reads behind
+`requireAuth`); see Improvement Plan Phase 3.
 
 ---
 
@@ -125,32 +129,44 @@ Core entities (see `backend/prisma/schema.prisma`):
 
 **Modeling gaps to resolve:** region/country; comments; notifications; tournament as a
 first-class entity (currently only "event"); media/evidence attachments for achievement
-verification.
+verification; **`SUPER_ADMIN` value on the `Role` enum** (planned — enables deleting/appointing
+admins).
 
 ---
 
 ## 6. Frontend product direction
 
-**Decision (owner):** **Vite + React SPA.** No Next.js. SEO handled manually.
+**Decision (owner):** a **React Native (Expo)** mobile app is the primary client, plus a
+**small web presence** — a marketing/landing page and public **share-link** pages for player
+profiles and achievements. No Next.js; no full web app.
 
-Because public recognition and discoverability are core goals, the SPA must still be
-crawlable. Manual SEO approach:
-- Per-route `<title>`/meta via a head manager (e.g. `react-helmet-async`).
-- Pre-render key public routes (profiles, leaderboards, approved achievements) — e.g. a
-  build-time/prerender step or a lightweight SSR shim for bot user-agents.
-- Structured data (JSON-LD) for player profiles and achievements.
-- Sitemap generation from the API.
+### Mobile app (primary) — React Native + Expo
+- Cross-platform iOS/Android from one codebase; Expo for fast iteration and OTA updates.
+- Consumes the `/api/v1` JSON API; data/state via TanStack Query.
+- Screens: public player profile, game pages, leaderboards, achievement detail, plus
+  authenticated flows (submit achievement, nominate/vote, moderation, admin).
+- No SEO concerns — it's a native app.
 
-Priority public/SEO surfaces: **player profiles, game pages, leaderboards, approved
-achievement pages.** These need real URLs and server-emitted meta even in an SPA.
+### Web presence (secondary, deliberately lightweight)
+- **Landing / marketing page** — the public front door (what GameNation is, app store links).
+- **Public share pages** — sharing a profile or achievement opens a real, crawlable web page
+  with Open Graph / Twitter cards (rich unfurls in chat & social) plus basic JSON-LD. **This is
+  the only place SEO/meta matters** — scoped to these pages, not a whole SPA.
+- **Deep links** — share URLs deep-link into the app when installed, fall back to web otherwise.
+- Implementation stays minimal: static/prerendered pages or a tiny SSR service reading the
+  public API is enough; it must not reimplement the app.
+
+Priority public surfaces (app views + web share pages): **player profiles, achievement pages,
+game pages, leaderboards** — all reachable unauthenticated per the §3 read-access decision.
 
 ---
 
 ## 7. Release scope (proposed)
 
 ### v1 — "Public launch" (MVP)
-Identity, profiles (public + SEO), achievement submission + moderation, games catalog,
-global + per-game leaderboards, admin moderation. Region/country added to `User`.
+Identity + email verification, public profiles, achievement submission + moderation, games
+catalog, global + per-game leaderboards, admin moderation, region/country on `User`.
+Clients: the **Expo mobile app** + a **landing page** with profile/achievement share-links.
 
 ### v1.1
 Soft achievements + nominations/voting UI, events & per-event leaderboards, search/filter.
@@ -174,9 +190,13 @@ advertiser/campaign support exploration.
 ---
 
 ## 9. Open questions (consolidated)
-1. Which read surfaces are public vs. auth-gated? (affects SEO goal)
-2. Success-metric targets for launch?
-3. Is region/country a v1 requirement? (brand implies yes)
-4. Is "tournament" distinct from "event"?
-5. v1 scope line — what ships first?
-6. Advertiser/campaign support — in scope this cycle or parked?
+1. ~~Which read surfaces are public vs. auth-gated?~~ **Resolved:** profiles, achievement
+   share-links, game pages, and leaderboards are public; everything else stays authenticated.
+2. **SUPER_ADMIN — decided: build it.** Add a `SUPER_ADMIN` role (schema migration) that can
+   delete/appoint admins. Until it ships, admin accounts are undeletable via the API.
+3. ~~Frontend direction?~~ **Resolved:** RN/Expo mobile app + small web landing & share pages.
+4. Success-metric targets for launch?
+5. Is region/country a v1 requirement? (brand implies yes — currently assumed yes for v1)
+6. Is "tournament" distinct from "event"?
+7. v1 scope line — what ships first?
+8. Advertiser/campaign support — in scope this cycle or parked?

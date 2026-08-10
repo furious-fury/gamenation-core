@@ -1,7 +1,7 @@
 # GameNation — Technical Improvement & Re-platform Plan
 
 > **Status:** Draft v0.1 (2026-08-09)
-> **Scope choice (owner):** *Aggressive / re-platform.* Frontend: **Vite + React SPA**, manual SEO, no Next.js.
+> **Scope choice (owner):** *Aggressive / re-platform.* Frontend: **React Native (Expo) app + small web presence** (landing + public share pages), no Next.js.
 > **Companion doc:** [PRD.md](./PRD.md)
 
 This plan is ordered so that **nothing risky happens before the safety net is in place**. Each
@@ -63,8 +63,10 @@ These are cheap, high-leverage, and unblock everything else.
 | Item | Detail |
 |---|---|
 | **Role freshness** | JWT bakes in `role`; a demoted/banned user keeps access until expiry. Re-check role/status from DB on sensitive routes, or shorten access-token TTL + rely on refresh. |
-| **Public vs. gated reads** | PRD wants public profiles/leaderboards for SEO, but these are `requireAuth` today. Introduce an `optionalAuth` middleware and open the public read surfaces. |
+| **Public vs. gated reads** | Per PRD (resolved): profiles, achievement share-links, game pages, and leaderboards are public; they sit behind `requireAuth` today. Add an `optionalAuth` middleware and open those read surfaces — they back the app's public views and the web share pages. |
 | **Email verification** | Not enforced on signup. Add a verification token flow (mirrors password-reset infra). |
+| **Blacklist TTL (bug 1.3)** | `logoutWithBlacklist` blacklists the access token for 7 days though it lives ~1h. Blacklist only for the token's remaining TTL. Fold into this PR. |
+| **`SUPER_ADMIN` role** | Decided in PRD: add a `SUPER_ADMIN` value to the `Role` enum (migration) that can delete/appoint admins; wire it into `deleteUser` and the strict-admin checks. |
 | **`jsonwebtoken` → `jose`** | Modern, typed, ESM-native, actively maintained. |
 
 ---
@@ -115,29 +117,45 @@ The owner chose the aggressive path. Recommended target stack, with rationale:
 
 ---
 
-## Phase 5 — Frontend (Vite + React SPA)
+## Phase 5 — Frontend (React Native / Expo app + small web presence)
 
-- **Vite + React + TypeScript** SPA. State/data: **TanStack Query** against the `/api/v1` API.
-- **Manual SEO** (per PRD): `react-helmet-async` for per-route meta, JSON-LD structured data on
-  profiles/achievements, build-time **prerender** (or bot-targeted SSR shim) for public routes,
-  API-generated sitemap.
-- Priority screens: public **player profile**, **game page**, **leaderboards**, **approved
-  achievement page**, then auth'd dashboards (submit achievement, moderation queue, admin).
-- This depends on **Phase 3** (public read routes) landing first.
+**Primary client — React Native (Expo):**
+- Expo (managed) + TypeScript; data/state via **TanStack Query** against `/api/v1`.
+- Auth: store the refresh token in secure storage (expo-secure-store); short-lived access token
+  in memory. Logout hits `POST /auth/logout` with the refresh token (matches the fixed contract).
+- Screens: public **player profile**, **game page**, **leaderboards**, **achievement detail**,
+  then authenticated flows (submit achievement, nominate/vote, moderation, admin).
+- No SEO — native app.
+
+**Secondary — lightweight web presence:**
+- **Landing/marketing page** (app store links, what GameNation is).
+- **Public share pages** for profiles & achievements: real crawlable URLs with Open Graph /
+  Twitter cards + basic JSON-LD, for rich unfurls when links are shared. Scoped to these pages
+  only — not a full SPA. A static/prerendered build or a tiny SSR service reading the public API
+  is enough.
+- **Deep links** so share URLs open the app when installed, web otherwise.
+
+- Depends on **Phase 3** (public read routes) landing first.
 
 ---
 
-## Suggested PR order (each independently mergeable)
+## Progress / PR order
 
-1. `chore/repo-hygiene` — Phase 0 (migrations, secrets, dead code, ESLint/Prettier).
-2. `ci/github-actions` — Phase 0.6.
-3. `fix/auth-logout-token` — Bug 1.1 (+test).
-4. `fix/achievement-game-filter` — Bug 1.2 (+test).
-5. `fix/blacklist-ttl-and-debug-logs` — Bugs 1.3, 1.4.
-6. `refactor/prisma-singleton` — Phase 2.
-7. `feat/auth-hardening` — Phase 3 (may split further).
-8. Re-platform PRs — Phase 4 sequence above.
-9. Frontend — Phase 5 (separate track once Phase 3 lands).
+Shipped:
+1. ✅ `chore/repo-hygiene` — Phase 0 (migrations, secrets, dead code, ESLint/Prettier).
+2. ✅ `fix/auth-logout-token` — Bug 1.1 (+test).
+3. ✅ `fix/achievement-game-filter` — Bug 1.2 (+test).
+4. ✅ `refactor/prisma-singleton` — Phase 2.
+5. ✅ `fix/tsc-build-errors` — cleared all `tsc` errors; exposed the SUPER_ADMIN gap.
+6. ✅ `chore/remove-debug-logs` — Bug 1.4.
+7. ✅ `chore/ci-readiness` — GitHub Actions CI + repaired/de-duped route tests.
+
+Next:
+8. **Docs pivot** — this PR (RN/Expo + web, SUPER_ADMIN decision).
+9. `feat/auth-hardening` — Phase 3: role freshness, public reads (`optionalAuth`), email
+   verification, blacklist TTL (1.3), **SUPER_ADMIN role** (migration), optional `jose`.
+10. Re-platform PRs — Phase 4 sequence above.
+11. Frontend — Phase 5 (RN/Expo app + web landing; separate track once Phase 3 lands).
 
 > Put cumulative doc/status updates (counts, changelog) in the **last** PR of a batch so the numbers
 > are true and the earlier PRs stay conflict-free.
@@ -150,4 +168,4 @@ The owner chose the aggressive path. Recommended target stack, with rationale:
 |---|---|
 | **Low** | Commit migrations (0.1), Prisma singleton (Phase 2), remove debug logs (1.4), untrack secrets (0.2) |
 | **Medium** | ESLint/Prettier/CI (0.5–0.6), logout + filter bug fixes (1.1–1.2), auth hardening (Phase 3) |
-| **High** | Framework re-platform (Phase 4), Vite frontend (Phase 5) |
+| **High** | Framework re-platform (Phase 4), RN/Expo app + web landing (Phase 5) |
