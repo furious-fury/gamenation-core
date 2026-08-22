@@ -244,6 +244,7 @@ enum Role {
   PLAYER
   MODERATOR
   ADMIN
+  SUPER_ADMIN
 }
 
 enum AchievementStatus {
