@@ -5,6 +5,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { errorHandler } from './middlewares/errorHandler';
 import { requireAuth } from './middlewares/requireAuth';
+import { optionalAuth } from './middlewares/optionalAuth';
 import { requireAdmin } from './middlewares/admin.middleware';
 import { authLimiter, voteLimiter, submissionLimiter, readLimiter, adminLimiter } from './middlewares/rateLimiter'
 import { API_BASE, ROUTES } from './constants/api';
@@ -115,9 +116,9 @@ app.use(`${API_BASE}/audit`, requireAuth, adminLimiter, auditRoutes);
 app.use(`${API_BASE}${ROUTES.ADMIN}/users`, requireAuth, requireAdmin, adminLimiter);
 app.use(`${API_BASE}${ROUTES.ADMIN}/achievements`, requireAuth, requireAdmin, adminLimiter);
 
-// Other feature routes with appropriate rate limiting
+// Achievements: reads are public (optionalAuth), writes are protected per-route.
 app.use(`${API_BASE}${ROUTES.ACHIEVEMENTS}`, [
-  requireAuth,
+  optionalAuth,
   // Apply submission limiter to POST/PUT/DELETE methods
   (req: Request, res: Response, next: NextFunction) => {
     if (['POST', 'PUT', 'DELETE'].includes(req.method)) {
@@ -146,11 +147,15 @@ app.use(`${API_BASE}${ROUTES.SOFT_ACHIEVEMENTS}`, [
 // Apply vote limiter to soft achievement voting
 app.use(`${API_BASE}${ROUTES.SOFT_ACHIEVEMENTS}/:id/vote`, requireAuth, voteLimiter);
 
-// Other read-only or less sensitive routes with read limiter
-app.use(`${API_BASE}${ROUTES.LEADERBOARD}`, requireAuth, readLimiter, leaderboardRoutes);
+// Public read surfaces (per PRD): leaderboards are fully public; player profiles
+// are public for reads while player.routes protects its own write routes with
+// requireAuth (optionalAuth still populates req.user when a token is supplied).
+app.use(`${API_BASE}${ROUTES.LEADERBOARD}`, readLimiter, leaderboardRoutes);
+app.use(`${API_BASE}${ROUTES.PLAYERS}`, optionalAuth, readLimiter, playerRoutes);
+
+// Still authenticated (not part of the public read surface).
 app.use(`${API_BASE}${ROUTES.TEAMS}`, requireAuth, readLimiter, teamRoutes);
 app.use(`${API_BASE}${ROUTES.EVENTS}`, requireAuth, readLimiter, eventRoutes);
-app.use(`${API_BASE}${ROUTES.PLAYERS}`, requireAuth, readLimiter, playerRoutes);
 
 // Test cleanup route
 if (process.env.NODE_ENV === 'test') {

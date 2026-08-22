@@ -11,14 +11,19 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
       return;
     }
 
-    // Get fresh user data from DB to ensure role is current
+    // Get fresh user data from DB so role/status are current (not stale from the JWT)
     const user = await prisma.user.findUnique({
       where: { id: req.user.id },
-      select: { role: true }
+      select: { role: true, status: true }
     });
 
     if (!user) {
       res.status(401).json({ message: 'User not found' });
+      return;
+    }
+
+    if (user.status !== 'ACTIVE') {
+      res.status(403).json({ message: 'Account is not active' });
       return;
     }
 
@@ -40,14 +45,19 @@ export const requireStrictAdmin = async (req: AuthRequest, res: Response, next: 
       return;
     }
 
-    // Get fresh user data from DB to ensure role is current
+    // Get fresh user data from DB so role/status are current (not stale from the JWT)
     const user = await prisma.user.findUnique({
       where: { id: req.user.id },
-      select: { role: true }
+      select: { role: true, status: true }
     });
 
     if (!user) {
       res.status(401).json({ message: 'User not found' });
+      return;
+    }
+
+    if (user.status !== 'ACTIVE') {
+      res.status(403).json({ message: 'Account is not active' });
       return;
     }
 
