@@ -18,6 +18,7 @@ model User {
   username  String   @unique
   fullName  String
   status    String   @default("ACTIVE")
+  emailVerified Boolean @default(false)
   role      Role     @default(PLAYER)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -37,6 +38,7 @@ model User {
   blacklistedTokens BlacklistedToken[]
   refreshTokens     RefreshToken[]
   passwordResetTokens PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
 }
 
 model RefreshToken {
@@ -64,6 +66,20 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 
   @@index([userId])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+  @@map("email_verification_tokens")
 }
 
 model PlayerStat {
