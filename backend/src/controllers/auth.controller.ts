@@ -10,10 +10,11 @@ import {
   revokeRefreshToken,
   revokeAllUserRefreshTokens 
 } from "../utils/tokens";
-import { forgotPasswordSchema, resetPasswordSchema } from '../validators/auth.validator';
+import { forgotPasswordSchema, resetPasswordSchema, verifyEmailSchema, resendVerificationSchema } from '../validators/auth.validator';
 import { createPasswordResetToken, validatePasswordResetToken, markTokenAsUsed } from '../utils/passwordReset';
+import { createEmailVerificationToken, verifyEmailToken, markEmailVerificationTokenUsed } from '../utils/emailVerification';
 import { addToBlacklist } from '../utils/tokenBlacklist';
-import { sendPasswordResetEmail, sendWelcomeEmail } from '../services/email.service';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../services/email.service';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   const parsed = registerSchema.safeParse(req.body);
@@ -51,15 +52,13 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       },
     });
 
-    // Send welcome email (don't await to avoid blocking the response)
-    sendWelcomeEmail({
-      email: user.email,
-      username: user.username,
-      fullName: user.fullName || ''
-    }).catch(error => {
-      console.error('Failed to send welcome email:', error);
-      // Don't fail the request if email sending fails
-    });
+    // Create a verification token and send the verification email
+    // (fire-and-forget so signup isn't blocked by email delivery).
+    createEmailVerificationToken(user.id)
+      .then(({ token }) => sendVerificationEmail(user.email, token, user.id))
+      .catch(error => {
+        console.error('Failed to send verification email:', error);
+      });
 
     const accessToken = generateAccessToken(user);
     const refreshToken = await generateRefreshToken(user.id);
@@ -332,6 +331,59 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
     res.status(200).json({ message: 'Password reset successful' });
   } catch (error) {
     console.error('Reset password error:', error);
+    next(error);
+  }
+};
+
+export const verifyEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const parsed = verifyEmailSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: 'A verification token is required' });
+      return;
+    }
+
+    const user = await verifyEmailToken(parsed.data.token);
+    if (!user) {
+      res.status(400).json({ message: 'Invalid or expired verification token' });
+      return;
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerified: true },
+    });
+    await markEmailVerificationTokenUsed(parsed.data.token);
+
+    res.status(200).json({ message: 'Email verified successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resendVerification = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const parsed = resendVerificationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: 'A valid email address is required' });
+      return;
+    }
+
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: parsed.data.email, mode: 'insensitive' } },
+    });
+
+    // Only send for an existing, still-unverified account. Always return the
+    // same response so the endpoint can't be used to probe for accounts.
+    if (user && !user.emailVerified) {
+      const { token } = await createEmailVerificationToken(user.id);
+      await sendVerificationEmail(user.email, token, user.id);
+    }
+
+    res.status(200).json({
+      message: 'If an unverified account with that email exists, a verification link has been sent',
+    });
+  } catch (error) {
     next(error);
   }
 };

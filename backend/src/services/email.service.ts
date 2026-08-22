@@ -80,6 +80,30 @@ export const sendPasswordResetEmail = async (email: string, token: string, userI
   return sendEmail({ to: email, subject, html });
 };
 
+export const sendVerificationEmail = async (email: string, token: string, userId: string) => {
+  const verifyUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${token}&userId=${userId}`;
+
+  const subject = 'Verify your GameNation email';
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2>Welcome to GameNation!</h2>
+      <p>Confirm your email address to unlock submitting achievements, voting, and nominations.</p>
+      <p>This link expires in 24 hours.</p>
+      <div style="margin: 25px 0;">
+        <a href="${verifyUrl}"
+           style="background-color: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold;">
+          Verify Email
+        </a>
+      </div>
+      <p>Or copy and paste this link into your browser:</p>
+      <p style="word-break: break-all;">${verifyUrl}</p>
+      <p>If you didn't create a GameNation account, you can ignore this email.</p>
+    </div>
+  `;
+
+  return sendEmail({ to: email, subject, html });
+};
+
 type EmailOptions = {
   to: string;
   subject: string;

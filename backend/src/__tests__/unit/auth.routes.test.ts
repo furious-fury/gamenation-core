@@ -70,6 +70,12 @@ jest.mock('../../controllers/auth.controller', () => {
     resetPassword: jest.fn((_req: Request, res: Response) =>
       res.status(200).json({ message: 'Password reset successful' })
     ),
+    verifyEmail: jest.fn((_req: Request, res: Response) =>
+      res.status(200).json({ message: 'Email verified successfully' })
+    ),
+    resendVerification: jest.fn((_req: Request, res: Response) =>
+      res.status(200).json({ message: 'If an unverified account with that email exists, a verification link has been sent' })
+    ),
   };
 });
 
