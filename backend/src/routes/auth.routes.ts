@@ -8,7 +8,9 @@ import {
   refreshToken,
   logoutWithBlacklist,
   forgotPassword,
-  resetPassword 
+  resetPassword,
+  verifyEmail,
+  resendVerification
 } from "../controllers/auth.controller";
 import { requireAuth } from "../middlewares/requireAuth";
 
@@ -20,6 +22,8 @@ router.post("/login", login);
 router.post("/refresh-token", refreshToken);
 router.post("/forgot-password", forgotPassword);
 router.post("/reset-password", resetPassword);
+router.post("/verify-email", verifyEmail);
+router.post("/resend-verification", resendVerification);
 
 // Protected routes (require authentication)
 router.get("/me", requireAuth, getMe);

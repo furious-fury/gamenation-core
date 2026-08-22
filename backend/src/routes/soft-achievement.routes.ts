@@ -1,6 +1,7 @@
 // src/routes/soft-achievement.routes.ts
 import { Router, Response, NextFunction } from "express";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requireVerifiedEmail } from "../middlewares/requireVerifiedEmail";
 import { prisma } from "../lib/prisma";
 import { AuthRequest } from "../@types/AuthRequest";
 
@@ -31,8 +32,8 @@ router.get("/nominations", async (req: AuthRequest, res: Response, next: NextFun
   }
 });
 
-// Create a new nomination
-router.post("/nominations", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+// Create a new nomination (requires a verified email)
+router.post("/nominations", requireVerifiedEmail, async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { softAchievementId, userId } = req.body;
     
