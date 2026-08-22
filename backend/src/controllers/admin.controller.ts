@@ -748,10 +748,10 @@ export const updateUserRole = async (req: AuthRequest, res: Response, next: Next
   const { role } = req.body;
 
   // Validate role
-  if (!['ADMIN', 'MODERATOR', 'PLAYER'].includes(role)) {
+  if (!['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'PLAYER'].includes(role)) {
     res.status(400).json({
       success: false,
-      message: 'Invalid role. Must be one of: ADMIN, MODERATOR, PLAYER'
+      message: 'Invalid role. Must be one of: SUPER_ADMIN, ADMIN, MODERATOR, PLAYER'
     });
     return;
   }
@@ -770,18 +770,36 @@ export const updateUserRole = async (req: AuthRequest, res: Response, next: Next
       return;
     }
 
-    // Prevent demoting the last admin
-    if (user.role === 'ADMIN' && role !== 'ADMIN') {
-      const adminCount = await prisma.user.count({
-        where: { role: 'ADMIN' }
+    // Only a super admin may grant or modify elevated roles. Promoting anyone to
+    // ADMIN/SUPER_ADMIN, or changing a user who already holds one of those roles,
+    // requires the caller to be a SUPER_ADMIN.
+    const callerIsSuper = req.user?.role === 'SUPER_ADMIN';
+    const touchesElevated =
+      role === 'ADMIN' ||
+      role === 'SUPER_ADMIN' ||
+      user.role === 'ADMIN' ||
+      user.role === 'SUPER_ADMIN';
+    if (touchesElevated && !callerIsSuper) {
+      res.status(403).json({
+        success: false,
+        message: 'Only a super admin can assign or modify admin roles'
       });
+      return;
+    }
 
-      if (adminCount <= 1) {
-        res.status(400).json({
-          success: false,
-          message: 'Cannot demote the last admin. Please promote another admin first.'
-        });
-        return;
+    // Prevent demoting the last admin or last super admin (avoid lockout).
+    for (const guarded of ['ADMIN', 'SUPER_ADMIN'] as const) {
+      if (user.role === guarded && role !== guarded) {
+        const count = await prisma.user.count({ where: { role: guarded } });
+        if (count <= 1) {
+          res.status(400).json({
+            success: false,
+            message: `Cannot demote the last ${
+              guarded === 'SUPER_ADMIN' ? 'super admin' : 'admin'
+            }. Please promote another first.`
+          });
+          return;
+        }
       }
     }
 
@@ -835,12 +853,15 @@ export const deleteUser = async (req: AuthRequest, res: Response, next: NextFunc
       return;
     }
 
-    // Admin accounts cannot be deleted. A 'SUPER_ADMIN' tier was referenced here
-    // but never existed in the Role enum, so this check always blocked admin
-    // deletion — behavior is preserved intentionally. Revisit if/when a
-    // super-admin role is introduced (see PRD open questions).
-    if (userToDelete.role === 'ADMIN') {
-      res.status(403).json({ message: 'Admin accounts cannot be deleted' });
+    // A super admin account can never be deleted via the API; an admin account
+    // can only be deleted by a super admin. (req.user.role is refreshed from the
+    // DB by requireStrictAdmin, so this is not a stale JWT value.)
+    if (userToDelete.role === 'SUPER_ADMIN') {
+      res.status(403).json({ message: 'Super admin accounts cannot be deleted' });
+      return;
+    }
+    if (userToDelete.role === 'ADMIN' && req.user?.role !== 'SUPER_ADMIN') {
+      res.status(403).json({ message: 'Only a super admin can delete an admin account' });
       return;
     }
 

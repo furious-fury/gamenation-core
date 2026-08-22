@@ -27,11 +27,17 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
       return;
     }
 
-    if (user.role !== Role.ADMIN && user.role !== Role.MODERATOR) {
+    if (
+      user.role !== Role.ADMIN &&
+      user.role !== Role.MODERATOR &&
+      user.role !== Role.SUPER_ADMIN
+    ) {
       res.status(403).json({ message: 'Admin or moderator access required' });
       return;
     }
 
+    // Keep the role fresh for downstream authorization (not the stale JWT value).
+    req.user.role = user.role;
     next();
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
@@ -61,11 +67,13 @@ export const requireStrictAdmin = async (req: AuthRequest, res: Response, next: 
       return;
     }
 
-    if (user.role !== Role.ADMIN) {
+    if (user.role !== Role.ADMIN && user.role !== Role.SUPER_ADMIN) {
       res.status(403).json({ message: 'Admin access required' });
       return;
     }
 
+    // Keep the role fresh for downstream authorization (not the stale JWT value).
+    req.user.role = user.role;
     next();
   } catch (error) {
     res.status(500).json({ message: 'Server error' });

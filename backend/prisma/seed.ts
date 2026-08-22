@@ -73,7 +73,40 @@ async function main() {
 
   // Create Users
   console.log('👥 Creating users...');
-  
+
+  // Create super admin user (bootstrap — only a super admin can appoint admins)
+  console.log('🦸 Creating super admin user...');
+  const superAdminPassword = await hash('superadmin123', 10);
+  let superAdmin;
+
+  try {
+    const existingSuperAdmin = await prisma.user.findUnique({
+      where: { email: 'superadmin@gamenation.com' },
+    });
+
+    if (!existingSuperAdmin) {
+      superAdmin = await prisma.user.create({
+        data: {
+          email: 'superadmin@gamenation.com',
+          password: superAdminPassword,
+          username: 'superadmin',
+          fullName: 'Super Admin',
+          role: Role.SUPER_ADMIN,
+          status: 'ACTIVE',
+          bio: 'Root administrator',
+          avatar: faker.image.avatar(),
+        },
+      });
+      console.log('✅ Super admin user created');
+    } else {
+      superAdmin = existingSuperAdmin;
+      console.log('ℹ️ Super admin user already exists, skipping...');
+    }
+  } catch (error) {
+    console.error(`  ⚠️ Could not create super admin user: \n${error.message}`);
+    throw error;
+  }
+
   // Create admin user
   console.log('👑 Creating admin user...');
   const adminPassword = await hash('admin123', 10);
@@ -143,11 +176,11 @@ async function main() {
   }
 
   // Create regular players
-  if (!admin || !moderator) {
-    throw new Error('Failed to create required admin or moderator user');
+  if (!superAdmin || !admin || !moderator) {
+    throw new Error('Failed to create required super admin, admin, or moderator user');
   }
-  
-  const allUsers: any[] = [admin, moderator];
+
+  const allUsers: any[] = [superAdmin, admin, moderator];
   const playerBios = [
     'Competitive gamer and streamer',
     'Casual gamer who loves RPGs',
@@ -711,7 +744,10 @@ async function main() {
   }
 
   console.log('✅ Database seeded successfully!');
-  console.log('\n🔑 Admin Login:');
+  console.log('\n🦸 Super Admin Login:');
+  console.log(`Email: superadmin@gamenation.com`);
+  console.log(`Password: superadmin123\n`);
+  console.log('🔑 Admin Login:');
   console.log(`Email: admin@gamenation.com`);
   console.log(`Password: admin123\n`);
   console.log('👤 Moderator Login:');
