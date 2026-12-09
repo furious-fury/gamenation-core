@@ -1,22 +1,29 @@
 # GameNation — Product Requirements Document
 
-> **Status:** Draft v0.1 (reverse-engineered from the existing codebase, 2026-08-09)
+> **Status:** Draft v0.2 (2026-12-09). v0.1 was reverse-engineered from the codebase; v0.2
+> corrects the product scope with the owner's answers.
 > **Owner:** furious-fury
-> **This is a living document.** It was reconstructed from the current Prisma schema and API
-> surface so that further development has a product spec to steer by. Sections marked
-> **[DECISION NEEDED]** are open questions for the product owner.
+> **This is a living document.** Sections marked **[DECISION NEEDED]** are open questions for
+> the product owner.
 
 ---
 
 ## 1. Overview
 
-**GameNation** is a community-driven platform by GameNationAfrica for tracking, showcasing, and
-celebrating the achievements of African gamers. Players build public profiles, submit gaming
-achievements for verification, compete on leaderboards, and participate in community-driven
-recognition through nominations and voting. Admins and moderators curate content and run events.
+**GameNation** (by GameNationAfrica) is a gaming and esports platform for African gamers. It
+does two things:
 
-**One-line pitch:** *The home of African competitive gaming — where achievements are verified,
-celebrated, and ranked.*
+1. **Runs competitions.** GameNation organises cups and events for players today, in the
+   same space as Mettlestate (see §2.1).
+2. **Builds a lasting record.** Players get a public profile with verified achievements, stats,
+   and leaderboard positions. The community recognises players through nominations and votes,
+   and news keeps the scene connected.
+
+The second part is what GameNation offers beyond a competition organiser: a player's results
+and achievements stay with them as a credible record.
+
+**One-line pitch:** *The home of African competitive gaming — compete in cups and events, and
+build a verified record of what you achieve.*
 
 ### Current state (as-built)
 - A feature-complete **REST API** (Node.js + TypeScript + Express + Prisma + PostgreSQL).
@@ -28,10 +35,30 @@ celebrated, and ranked.*
 ## 2. Goals & non-goals
 
 ### Product goals
-1. Give African gamers a **credible public identity** (profile + verified achievements + stats).
-2. Make achievements **trustworthy** through a moderation/verification workflow.
-3. Drive engagement through **leaderboards, events, and community voting**.
-4. Give organizers/admins the tools to **run events and curate the community**.
+1. Give African gamers **regular competition** through cups and events.
+2. Give African gamers a **credible public identity** (profile + verified achievements + stats).
+3. Make results and achievements **trustworthy** through a verification workflow.
+4. Drive engagement through **leaderboards, community recognition, and news**.
+5. Give organisers and admins the tools to **run cups and events and curate the community**.
+
+### 2.1 Reference: Mettlestate
+
+[Mettlestate](https://www.mettlestate.com/) (South Africa) is the closest comparable and the
+owner's main reference. Reviewed 2026-10-08.
+
+| | Mettlestate | GameNation |
+|---|---|---|
+| Market | South Africa | Africa (see §9, country scope) |
+| Daily cups / tournaments | Yes, with cash prizes | Cups now; cash prizes later |
+| Live events | Yes | Yes, now |
+| Challenge ladder (Battlegrounds) | Yes, monthly points ladder | Later |
+| Rewards (Battlepass, crates, raffles, currency) | Yes | Later |
+| Brand / sponsor services | Yes, separate business site | Later |
+| Result reporting | Winner submits screenshot; both sides confirm | Same model proposed (§4.9) |
+| Public player record of verified achievements | No | **Yes — the differentiator** |
+| Leaderboards across games and events | Monthly ladder only | Yes |
+| Community nominations and votes | No | Yes |
+| News | Yes | Planned |
 
 ### Success metrics (proposed — **[DECISION NEEDED]** on targets)
 | Metric | Why it matters |
@@ -42,32 +69,39 @@ celebrated, and ranked.*
 | Votes + nominations / week | Community participation |
 | Profile page views (public) | Reach / recognition value |
 | Event participation | Real-world tie-in strength |
+| Cup registrations and completion rate | Health of the competition side |
+
+### Later phases (confirmed by the owner, not v1)
+- Cash prizes and automatic prize payouts.
+- Challenge ladders.
+- Rewards: Battlepass, crates, raffles, an in-platform currency.
+- Brand and sponsor services (sponsorships, activations, campaigns).
 
 ### Non-goals (for now)
-- Not a matchmaking or game-hosting platform (we track results, we don't run matches).
-- Not a payments/wallet product (advertiser/campaign support is a *future* consideration, not v1).
+- Not a game server or matchmaker. Matches are played inside the games themselves;
+  GameNation organises the competition and records the result. **[DECISION NEEDED]:** confirm.
 - Not a social network with DMs/feeds (commenting/voting is the interaction surface).
 
 ---
 
 ## 3. Personas & roles
 
-The system implements a three-tier RBAC model (`Role` enum: `PLAYER`, `MODERATOR`, `ADMIN`),
-with a **`SUPER_ADMIN` tier planned** (see §9 and the Roadmap).
+The system implements a four-tier RBAC model (`Role` enum: `PLAYER`, `MODERATOR`, `ADMIN`,
+`SUPER_ADMIN`). `SUPER_ADMIN` shipped in PR #11.
 
 | Persona | Role | Needs |
 |---|---|---|
 | **The Gamer** | `PLAYER` | Build a profile, submit achievements, see where they rank, get recognized. |
 | **The Moderator** | `MODERATOR` | Review submissions, manage soft achievements & nominations, run events. |
 | **The Admin** | `ADMIN` | Full control: users, roles, games, moderation, system stats. |
-| **The Super Admin** | `SUPER_ADMIN` *(planned)* | Everything an admin can do, plus delete/appoint other admins. Requires a schema migration to add the role. |
+| **The Super Admin** | `SUPER_ADMIN` | Everything an admin can do, plus appoint, change, and delete admins. Bootstrapped by the seed script; only a super admin can grant the role. Super admin accounts cannot be deleted through the API. |
 | **The Visitor** | (unauthenticated) | Browse public profiles, share-linked achievements, game pages, and leaderboards. |
 
 **Read-access decision (resolved):** public **profiles**, public **achievement share-links**,
 **game pages**, and **leaderboards** are viewable without auth — they back both the mobile app's
 public views and the web landing/share pages. Submission, voting, nominating, and all admin/mod
-actions stay authenticated. This reverses the current API default (most reads behind
-`requireAuth`); see Improvement Plan Phase 3.
+actions stay authenticated. Shipped in PR #10 through an `optionalAuth` middleware; anonymous
+callers see only approved achievements.
 
 ---
 
@@ -75,14 +109,19 @@ actions stay authenticated. This reverses the current API default (most reads be
 
 ### 4.1 Identity & authentication ✅ built
 - Email/password registration & login, JWT access tokens (1h) + DB-backed refresh tokens (7d).
-- Password reset via email; welcome email on signup.
+- Password reset via email.
+- Email verification: signup sends a verification email; submitting achievements and creating
+  nominations need a verified email (PR #12).
 - Secure logout with token blacklisting; logout-all-devices.
-- **Gaps:** role changes don't take effect until token expiry; email verification on signup is
-  not enforced; social login not supported.
+- Admin and moderator checks read the current role and account status from the database, so
+  a demoted or suspended admin loses access at once (PR #10).
+- **Gaps:** other routes still trust the role in the JWT until it expires (about 1 hour);
+  social login not supported.
 
 ### 4.2 Player profiles ✅ built
 - Public profile with bio, avatar, social links, achievements, game stats.
-- `GET /players/:userId` (currently auth-gated — see decision above), `PUT /players/me`.
+- Public profile reads by username (no login needed); `GET` and `PATCH /players/me` for the
+  signed-in player.
 
 ### 4.3 Achievements (verified) ✅ built
 - Submit → `PENDING` → moderator `APPROVED`/`REJECTED` (with reason).
@@ -93,9 +132,11 @@ actions stay authenticated. This reverses the current API default (most reads be
 - Time-boxed, community-driven recognitions with **nominations** and **voting**.
 - Optional link to a formal achievement.
 
-### 4.5 Games, events & teams ✅ built
+### 4.5 Games, events & teams ⚠️ partly built
 - Game catalog (admin-managed), events tied to a game, teams, and per-player stats
   (`kills/deaths/assists/wins/losses/score`).
+- The `Event` model is a simple record (name, dates, location, game). It cannot run a cup:
+  see §4.9.
 
 ### 4.6 Leaderboards ✅ built
 - Global, per-game, per-event, per-team rankings derived from `PlayerStat`.
@@ -107,10 +148,27 @@ actions stay authenticated. This reverses the current API default (most reads be
 - **Commenting** on achievements (README lists it; not in schema).
 - **Notifications** (in-app + email hooks) — partial (transactional emails only).
 - **Search & filtering** across players/games/tournaments/regions — partial.
-- **News/events/announcements** hub — not built.
+- **News/announcements** hub — not built; confirmed as part of the product.
 - **Analytics dashboard** — only raw stats endpoint.
 - **Region/country** modeling for "African gamers" framing — **not in the schema at all**
   (no country/region field on `User`). **[DECISION NEEDED]** — likely important to the brand.
+
+### 4.9 Cups and events ❌ to build (v1)
+GameNation runs cups and events today. The platform needs to support them. Proposed scope,
+modelled on how comparable platforms work:
+
+- **Cup listing:** game, format, date and time, entry rules, prizes (non-cash for now), spots.
+- **Registration** with the player's in-game ID, and **check-in** before start.
+- **Brackets or groups** generated from checked-in players.
+- **Score reporting:** the winner submits the result with a screenshot; the opponent confirms.
+  A disagreement opens a dispute that a moderator resolves.
+- **No-shows** and byes handled by rules.
+- **Results feed the record:** placements become verified achievements on the player's profile
+  and update leaderboards. This links the competition side to the record side (§1).
+- **Events:** live or online events with a page, schedule, and linked cups.
+
+**[DECISION NEEDED]:** how cups differ from events; formats used (single elimination,
+groups, leagues); which games run first; whether cups have entry fees.
 
 ---
 
@@ -125,12 +183,12 @@ Core entities (see `backend/prisma/schema.prisma`):
 - **SoftAchievement / SoftNomination / SoftVote** — community recognition layer.
 - **Event / Team / PlayerStat** — competitive results & stats.
 - **AuditLog** — action tracking (CREATE/UPDATE/DELETE/LOGIN/APPROVE/…).
-- Auth infra: **RefreshToken**, **BlacklistedToken**, **PasswordResetToken**.
+- Auth infra: **RefreshToken**, **BlacklistedToken**, **PasswordResetToken**,
+  **EmailVerificationToken** (with `User.emailVerified`).
 
-**Modeling gaps to resolve:** region/country; comments; notifications; tournament as a
-first-class entity (currently only "event"); media/evidence attachments for achievement
-verification; **`SUPER_ADMIN` value on the `Role` enum** (planned — enables deleting/appointing
-admins).
+**Modeling gaps to resolve:** region/country; comments; notifications; cups as a first-class
+entity with registration, brackets and match reports (§4.9); media/evidence attachments for
+achievement verification.
 
 ---
 
@@ -143,8 +201,9 @@ profiles and achievements. No Next.js; no full web app.
 ### Mobile app (primary) — React Native + Expo
 - Cross-platform iOS/Android from one codebase; Expo for fast iteration and OTA updates.
 - Consumes the `/api/v1` JSON API; data/state via TanStack Query.
-- Screens: public player profile, game pages, leaderboards, achievement detail, plus
-  authenticated flows (submit achievement, nominate/vote, moderation, admin).
+- Screens: public player profile, game pages, leaderboards, achievement detail, cups and
+  events, plus authenticated flows (register and check in for cups, report scores, submit
+  achievement, nominate/vote, moderation, admin).
 - No SEO concerns — it's a native app.
 
 ### Web presence (secondary, deliberately lightweight)
@@ -165,15 +224,20 @@ game pages, leaderboards** — all reachable unauthenticated per the §3 read-ac
 
 ### v1 — "Public launch" (MVP)
 Identity + email verification, public profiles, achievement submission + moderation, games
-catalog, global + per-game leaderboards, admin moderation, region/country on `User`.
+catalog, global + per-game leaderboards, admin moderation, region/country on `User`,
+**cups and events (§4.9)** with results feeding profiles and leaderboards.
 Clients: the **Expo mobile app** + a **landing page** with profile/achievement share-links.
 
 ### v1.1
-Soft achievements + nominations/voting UI, events & per-event leaderboards, search/filter.
+Soft achievements + nominations/voting UI, per-event leaderboards, search/filter,
+news/announcements hub.
 
 ### v2
-Notifications (in-app), comments, news/announcements hub, analytics dashboard,
-advertiser/campaign support exploration.
+Notifications (in-app), comments, analytics dashboard.
+
+### Later (confirmed direction, not scheduled)
+Cash prizes and payouts, challenge ladders, rewards (Battlepass, crates, raffles, currency),
+brand and sponsor services. See §2 "Later phases".
 
 **[DECISION NEEDED]:** confirm what must be in v1 vs. deferred.
 
@@ -192,11 +256,16 @@ advertiser/campaign support exploration.
 ## 9. Open questions (consolidated)
 1. ~~Which read surfaces are public vs. auth-gated?~~ **Resolved:** profiles, achievement
    share-links, game pages, and leaderboards are public; everything else stays authenticated.
-2. **SUPER_ADMIN — decided: build it.** Add a `SUPER_ADMIN` role (schema migration) that can
-   delete/appoint admins. Until it ships, admin accounts are undeletable via the API.
+2. ~~SUPER_ADMIN?~~ **Resolved and shipped (PR #11):** a super admin can appoint, change, and
+   delete admins; super admins themselves cannot be deleted through the API.
 3. ~~Frontend direction?~~ **Resolved:** RN/Expo mobile app + small web landing & share pages.
 4. Success-metric targets for launch?
 5. Is region/country a v1 requirement? (brand implies yes — currently assumed yes for v1)
-6. Is "tournament" distinct from "event"?
+6. How do cups differ from events? (replaces "is tournament distinct from event")
 7. v1 scope line — what ships first?
-8. Advertiser/campaign support — in scope this cycle or parked?
+8. ~~Advertiser/campaign support?~~ **Resolved:** brand and sponsor services come later.
+9. ~~What does GameNation offer beyond Mettlestate?~~ **Resolved:** the verified player record
+   — achievements, profiles, leaderboards, nominations — plus news.
+10. **Country scope:** all of Africa from day one, or launch in certain countries first?
+11. **Cups:** formats, first games, entry fees, and prizes before cash prizes arrive (§4.9).
+12. **Non-goal check:** confirm GameNation does not host matches or run game servers.
