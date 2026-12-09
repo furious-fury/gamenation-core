@@ -86,22 +86,22 @@ owner's main reference. Reviewed 2026-10-08.
 
 ## 3. Personas & roles
 
-The system implements a three-tier RBAC model (`Role` enum: `PLAYER`, `MODERATOR`, `ADMIN`),
-with a **`SUPER_ADMIN` tier planned** (see §9 and the Roadmap).
+The system implements a four-tier RBAC model (`Role` enum: `PLAYER`, `MODERATOR`, `ADMIN`,
+`SUPER_ADMIN`). `SUPER_ADMIN` shipped in PR #11.
 
 | Persona | Role | Needs |
 |---|---|---|
 | **The Gamer** | `PLAYER` | Build a profile, submit achievements, see where they rank, get recognized. |
 | **The Moderator** | `MODERATOR` | Review submissions, manage soft achievements & nominations, run events. |
 | **The Admin** | `ADMIN` | Full control: users, roles, games, moderation, system stats. |
-| **The Super Admin** | `SUPER_ADMIN` *(planned)* | Everything an admin can do, plus delete/appoint other admins. Requires a schema migration to add the role. |
+| **The Super Admin** | `SUPER_ADMIN` | Everything an admin can do, plus appoint, change, and delete admins. Bootstrapped by the seed script; only a super admin can grant the role. Super admin accounts cannot be deleted through the API. |
 | **The Visitor** | (unauthenticated) | Browse public profiles, share-linked achievements, game pages, and leaderboards. |
 
 **Read-access decision (resolved):** public **profiles**, public **achievement share-links**,
 **game pages**, and **leaderboards** are viewable without auth — they back both the mobile app's
 public views and the web landing/share pages. Submission, voting, nominating, and all admin/mod
-actions stay authenticated. This reverses the current API default (most reads behind
-`requireAuth`); see Improvement Plan Phase 3.
+actions stay authenticated. Shipped in PR #10 through an `optionalAuth` middleware; anonymous
+callers see only approved achievements.
 
 ---
 
@@ -109,14 +109,19 @@ actions stay authenticated. This reverses the current API default (most reads be
 
 ### 4.1 Identity & authentication ✅ built
 - Email/password registration & login, JWT access tokens (1h) + DB-backed refresh tokens (7d).
-- Password reset via email; welcome email on signup.
+- Password reset via email.
+- Email verification: signup sends a verification email; submitting achievements and creating
+  nominations need a verified email (PR #12).
 - Secure logout with token blacklisting; logout-all-devices.
-- **Gaps:** role changes don't take effect until token expiry; email verification on signup is
-  not enforced; social login not supported.
+- Admin and moderator checks read the current role and account status from the database, so
+  a demoted or suspended admin loses access at once (PR #10).
+- **Gaps:** other routes still trust the role in the JWT until it expires (about 1 hour);
+  social login not supported.
 
 ### 4.2 Player profiles ✅ built
 - Public profile with bio, avatar, social links, achievements, game stats.
-- `GET /players/:userId` (currently auth-gated — see decision above), `PUT /players/me`.
+- Public profile reads by username (no login needed); `GET` and `PATCH /players/me` for the
+  signed-in player.
 
 ### 4.3 Achievements (verified) ✅ built
 - Submit → `PENDING` → moderator `APPROVED`/`REJECTED` (with reason).
@@ -178,12 +183,12 @@ Core entities (see `backend/prisma/schema.prisma`):
 - **SoftAchievement / SoftNomination / SoftVote** — community recognition layer.
 - **Event / Team / PlayerStat** — competitive results & stats.
 - **AuditLog** — action tracking (CREATE/UPDATE/DELETE/LOGIN/APPROVE/…).
-- Auth infra: **RefreshToken**, **BlacklistedToken**, **PasswordResetToken**.
+- Auth infra: **RefreshToken**, **BlacklistedToken**, **PasswordResetToken**,
+  **EmailVerificationToken** (with `User.emailVerified`).
 
-**Modeling gaps to resolve:** region/country; comments; notifications; tournament as a
-first-class entity (currently only "event"); media/evidence attachments for achievement
-verification; **`SUPER_ADMIN` value on the `Role` enum** (planned — enables deleting/appointing
-admins).
+**Modeling gaps to resolve:** region/country; comments; notifications; cups as a first-class
+entity with registration, brackets and match reports (§4.9); media/evidence attachments for
+achievement verification.
 
 ---
 
@@ -251,8 +256,8 @@ brand and sponsor services. See §2 "Later phases".
 ## 9. Open questions (consolidated)
 1. ~~Which read surfaces are public vs. auth-gated?~~ **Resolved:** profiles, achievement
    share-links, game pages, and leaderboards are public; everything else stays authenticated.
-2. **SUPER_ADMIN — decided: build it.** Add a `SUPER_ADMIN` role (schema migration) that can
-   delete/appoint admins. Until it ships, admin accounts are undeletable via the API.
+2. ~~SUPER_ADMIN?~~ **Resolved and shipped (PR #11):** a super admin can appoint, change, and
+   delete admins; super admins themselves cannot be deleted through the API.
 3. ~~Frontend direction?~~ **Resolved:** RN/Expo mobile app + small web landing & share pages.
 4. Success-metric targets for launch?
 5. Is region/country a v1 requirement? (brand implies yes — currently assumed yes for v1)

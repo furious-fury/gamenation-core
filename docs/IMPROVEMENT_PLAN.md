@@ -149,13 +149,24 @@ Shipped:
 5. ✅ `fix/tsc-build-errors` — cleared all `tsc` errors; exposed the SUPER_ADMIN gap.
 6. ✅ `chore/remove-debug-logs` — Bug 1.4.
 7. ✅ `chore/ci-readiness` — GitHub Actions CI + repaired/de-duped route tests.
+8. ✅ `docs/rn-expo-pivot` — RN/Expo + web direction, SUPER_ADMIN decision (PR #9).
+9. ✅ `feat/public-reads-and-role-freshness` — `optionalAuth`, public reads, blacklist TTL
+   (1.3), admin status checks (PR #10).
+10. ✅ `feat/super-admin-role` — SUPER_ADMIN role, migration, seed (PR #11).
+11. ✅ `feat/email-verification` — verification flow and gating (PR #12).
+
+In progress:
+12. `docs/prd-product-scope` — PRD corrected for cups and events (this PR).
+13. `feat/landing-page` — web landing page (Phase 5, web part). Scaffold on the branch; design
+    being redone around Mettlestate-style structure and the logo palette.
 
 Next:
-8. **Docs pivot** — this PR (RN/Expo + web, SUPER_ADMIN decision).
-9. `feat/auth-hardening` — Phase 3: role freshness, public reads (`optionalAuth`), email
-   verification, blacklist TTL (1.3), **SUPER_ADMIN role** (migration), optional `jose`.
-10. Re-platform PRs — Phase 4 sequence above.
-11. Frontend — Phase 5 (RN/Expo app + web landing; separate track once Phase 3 lands).
+14. Cups and events backend — PRD §4.9 (registration, check-in, brackets, score reports).
+15. Re-platform PRs — Phase 4 sequence above.
+16. Mobile app — Phase 5 (RN/Expo).
+
+Not done from Phase 3: `jsonwebtoken` → `jose` (optional); role freshness on routes that
+read the JWT role directly.
 
 > Put cumulative doc/status updates (counts, changelog) in the **last** PR of a batch so the numbers
 > are true and the earlier PRs stay conflict-free.
