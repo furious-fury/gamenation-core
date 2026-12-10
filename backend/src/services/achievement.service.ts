@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { achievementSchema } from '../validators/achievement.validator';
 
-export function createAchievement(data: z.infer<typeof achievementSchema>) {
+export function createAchievement(data: z.infer<typeof achievementSchema> & { userId: string }) {
   return prisma.achievement.create({ 
     data: {
       ...data,
