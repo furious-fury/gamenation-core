@@ -885,7 +885,6 @@ export const deleteUser = async (req: Request, res: Response, next: NextFunction
       userId: id 
     });
   } catch (error) {
-    console.error('Error deleting user:', error);
     next(error);
   }
 };

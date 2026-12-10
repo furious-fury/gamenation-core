@@ -285,7 +285,6 @@ export const forgotPassword = async (req: Request, res: Response, next: NextFunc
       message: 'If an account with that email exists, a password reset link has been sent',
     });
   } catch (error) {
-    console.error('Forgot password error:', error);
     next(error);
   }
 };
@@ -329,7 +328,6 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
 
     res.status(200).json({ message: 'Password reset successful' });
   } catch (error) {
-    console.error('Reset password error:', error);
     next(error);
   }
 };

@@ -26,7 +26,7 @@ router.get("/nominations", async (req: Request, res: Response, next: NextFunctio
       orderBy: { createdAt: 'desc' },
     });
     
-    res.json(nominations || []);
+    res.json(nominations);
   } catch (error) {
     next(error);
   }

@@ -1,7 +1,9 @@
 import { Request, Response } from 'express';
 import { PlayerService } from '../services/player.service';
 import { prisma } from '../lib/prisma';
+import { z } from 'zod';
 import { isAdminRole } from '../utils/roles';
+import { playerUpdateSchema } from '../validators/player.validator';
 
 const PROFILE_SELECT = {
   id: true,
@@ -21,9 +23,9 @@ const PROFILE_SELECT = {
  * platform: a URL upserts that row and an empty string deletes it. The user
  * update runs last so the returned profile includes the new socials.
  */
-const saveProfile = async (userId: string, body: Record<string, unknown>) => {
+const saveProfile = async (userId: string, body: z.infer<typeof playerUpdateSchema>) => {
   const { socials, ...fields } = body;
-  const socialWrites = Object.entries((socials ?? {}) as Record<string, string>).map(
+  const socialWrites = Object.entries(socials ?? {}).map(
     ([platform, url]) =>
       url
         ? prisma.social.upsert({

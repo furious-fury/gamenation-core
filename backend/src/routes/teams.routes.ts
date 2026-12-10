@@ -19,7 +19,6 @@ router.get("/", async (req: Request, res: Response, next: NextFunction): Promise
       });
       res.json(teams);
     } catch (error) {
-      console.error("Failed to fetch teams:", error);
       next(error);
     }
   });
@@ -48,7 +47,6 @@ router.get("/", async (req: Request, res: Response, next: NextFunction): Promise
   
       res.status(201).json(team);
     } catch (error) {
-      console.error("Failed to create team:", error);
       next(error);
     }
   });
