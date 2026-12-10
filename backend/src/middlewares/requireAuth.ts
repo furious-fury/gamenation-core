@@ -3,7 +3,6 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { Role } from '@prisma/client';
 import { JwtPayload } from '../@types/JwtPayload';
-import { AuthRequest } from '../@types/AuthRequest';
 import { isTokenBlacklisted } from '../utils/tokenBlacklist';
 
 // Ensure JWT_SECRET is set
@@ -38,7 +37,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     }
     
     // Set user on request object
-    (req as AuthRequest).user = {
+    req.user = {
       id: payload.id,
       email: payload.email,
       username: payload.username,

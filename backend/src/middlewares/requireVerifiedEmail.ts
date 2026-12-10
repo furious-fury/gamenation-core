@@ -1,7 +1,6 @@
 // src/middlewares/requireVerifiedEmail.ts
-import { Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
-import { AuthRequest } from '../@types/AuthRequest';
 
 /**
  * Blocks an action unless the authenticated user has verified their email.
@@ -9,7 +8,7 @@ import { AuthRequest } from '../@types/AuthRequest';
  * requireAuth on sensitive write routes (submitting, nominating, voting).
  */
 export const requireVerifiedEmail = async (
-  req: AuthRequest,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {

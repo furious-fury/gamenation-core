@@ -2,7 +2,6 @@ import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "../lib/prisma";
 import { registerSchema, loginSchema, refreshTokenSchema } from '../validators/auth.validator';
-import { AuthRequest } from "../@types/AuthRequest";
 import { 
   generateAccessToken, 
   generateRefreshToken, 
@@ -124,7 +123,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-export const getMe = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const getMe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user?.id },
@@ -158,7 +157,7 @@ export const getMe = async (req: AuthRequest, res: Response, next: NextFunction)
   }
 };
 
-export const logout = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     // Revoke the refresh token supplied in the body. The Authorization header
     // carries the short-lived *access* JWT, not the DB-backed refresh token, so
@@ -212,7 +211,7 @@ export const refreshToken = async (req: Request, res: Response, next: NextFuncti
   }
 };
 
-export const logoutAll = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const logoutAll = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) {
       res.status(401).json({ message: 'Not authenticated' });
@@ -226,7 +225,7 @@ export const logoutAll = async (req: AuthRequest, res: Response, next: NextFunct
   }
 };
 
-export const logoutWithBlacklist = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const logoutWithBlacklist = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.id;
     
