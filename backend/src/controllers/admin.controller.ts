@@ -690,7 +690,7 @@ export const getAllUsers = async (req: Request, res: Response, next: NextFunctio
 
     // Build where clause
     const where: any = {};
-    if (role && ['ADMIN', 'MODERATOR', 'PLAYER'].includes(role as string)) {
+    if (role && ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'PLAYER'].includes(role as string)) {
       where.role = role;
     }
 

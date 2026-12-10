@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { PlayerService } from '../services/player.service';
 import { prisma } from '../lib/prisma';
+import { isAdminRole } from '../utils/roles';
 
 export class PlayerController {
   /**
@@ -240,10 +241,11 @@ export class PlayerController {
         return res.status(401).json({ error: 'Unauthorized' });
       }
 
-      // Filter out admin-only fields if user is not an admin
+      // Roles change only through PUT /admin/users/:id/role, which enforces the
+      // super admin rules. Status and full name are admin-only fields.
       const updateData = { ...req.body };
-      if (req.user?.role !== 'ADMIN') {
-        delete updateData.role;
+      delete updateData.role;
+      if (!isAdminRole(req.user?.role)) {
         delete updateData.status;
         delete updateData.fullName;
       }
@@ -276,7 +278,7 @@ export class PlayerController {
   static async updatePlayerProfile(req: Request, res: Response) {
     try {
       // Only allow admins to update other users
-      if (req.user?.role !== 'ADMIN') {
+      if (!req.user || !isAdminRole(req.user.role)) {
         return res.status(403).json({ error: 'Forbidden: Admin access required' });
       }
 
@@ -293,12 +295,14 @@ export class PlayerController {
         return res.status(404).json({ error: 'User not found' });
       }
 
-      // Prevent admins from modifying other admins
-      if (user.role === 'ADMIN' && req.user.id !== userId) {
+      // Only a super admin may modify another admin or super admin account
+      if (isAdminRole(user.role) && req.user.id !== userId && req.user.role !== 'SUPER_ADMIN') {
         return res.status(403).json({ error: 'Cannot modify other admin accounts' });
       }
 
+      // Roles change only through PUT /admin/users/:id/role
       const updateData = { ...req.body };
+      delete updateData.role;
 
       const updatedUser = await prisma.user.update({
         where: { id: userId },
@@ -343,17 +347,29 @@ export class PlayerController {
         return res.status(404).json({ error: 'User not found' });
       }
 
-      // Check if the requesting user is the account owner or an admin
-      const isAdmin = req.user?.role === 'ADMIN';
-      const isOwner = requestingUserId === targetUserId;
-
-      if (!isOwner && !isAdmin) {
-        return res.status(403).json({ error: 'You do not have permission to delete this account' });
+      // Super admin accounts are never deleted through the API, not even by
+      // their owner, so the platform can't lose its last super admin this way.
+      if (user.role === 'SUPER_ADMIN') {
+        return res.status(403).json({ error: 'Super admin accounts cannot be deleted' });
       }
 
-      // Prevent admins from deleting other admins (only allow self-deletion)
-      if (user.role === 'ADMIN' && !isOwner) {
-        return res.status(403).json({ error: 'Cannot delete another admin account' });
+      const isOwner = requestingUserId === targetUserId;
+
+      if (!isOwner) {
+        // Read the caller's current role: the JWT role may be up to an hour old.
+        const caller = await prisma.user.findUnique({
+          where: { id: requestingUserId },
+          select: { role: true },
+        });
+
+        if (!isAdminRole(caller?.role)) {
+          return res.status(403).json({ error: 'You do not have permission to delete this account' });
+        }
+
+        // Only a super admin may delete another admin
+        if (user.role === 'ADMIN' && caller?.role !== 'SUPER_ADMIN') {
+          return res.status(403).json({ error: 'Cannot delete another admin account' });
+        }
       }
 
       // Delete the user and related data (handled by Prisma's onDelete: Cascade)
