@@ -1,11 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
-import { AchievementStatus } from '@prisma/client';
+import { AchievementStatus, Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { sendAccountDeletionEmail } from '../services/email.service';
-import { AuthRequest } from '../@types/AuthRequest';
 
 // Get all pending achievements for admin review
-export const getPendingAchievements = async (req: AuthRequest, res: Response): Promise<void> => {
+export const getPendingAchievements = async (req: Request, res: Response): Promise<void> => {
   try {
     const achievements = await prisma.achievement.findMany({
       where: { status: AchievementStatus.PENDING },
@@ -38,7 +37,7 @@ export const getPendingAchievements = async (req: AuthRequest, res: Response): P
 };
 
 // Approve an achievement
-export const approveAchievement = async (req: AuthRequest, res: Response): Promise<void> => {
+export const approveAchievement = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const adminId = req.user?.id;
@@ -96,7 +95,7 @@ export const approveAchievement = async (req: AuthRequest, res: Response): Promi
 };
 
 // Reject an achievement
-export const rejectAchievement = async (req: AuthRequest, res: Response): Promise<void> => {
+export const rejectAchievement = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
@@ -160,7 +159,7 @@ export const rejectAchievement = async (req: AuthRequest, res: Response): Promis
 };
 
 // Get admin dashboard statistics
-export const getAdminStats = async (req: AuthRequest, res: Response): Promise<void> => {
+export const getAdminStats = async (req: Request, res: Response): Promise<void> => {
   try {
     const [
       // User counts
@@ -320,19 +319,19 @@ export const getAdminStats = async (req: AuthRequest, res: Response): Promise<vo
 };
 
 // Get all achievements with filtering options
-export const getAllAchievementsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
+export const getAllAchievementsAdmin = async (req: Request, res: Response): Promise<void> => {
   try {
     const { status, userId, page = '1', limit = '20' } = req.query;
     const pageNum = parseInt(page as string);
     const limitNum = parseInt(limit as string);
     const skip = (pageNum - 1) * limitNum;
 
-    const where: any = {};
+    const where: Prisma.AchievementWhereInput = {};
     if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status as string)) {
       where.status = status as AchievementStatus;
     }
     if (userId) {
-      where.userId = userId;
+      where.userId = userId as string;
     }
 
     const [achievements, total] = await Promise.all([
@@ -492,7 +491,7 @@ export const updateNomination = async (req: Request, res: Response, next: NextFu
     }
 
     // Prepare update data
-    const updateData: any = {};
+    const updateData: Prisma.SoftNominationUncheckedUpdateInput = {};
     if (softAchievementId) {
       // Verify the soft achievement exists
       const softAchievement = await prisma.softAchievement.findUnique({
@@ -582,7 +581,7 @@ export const deleteNomination = async (req: Request, res: Response, next: NextFu
 };
 
 // Update an achievement (admin only)
-export const updateAchievement = async (req: AuthRequest, res: Response): Promise<void> => {
+export const updateAchievement = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { title, description, game, categoryId, evidenceUrl, status } = req.body;
@@ -643,7 +642,7 @@ export const updateAchievement = async (req: AuthRequest, res: Response): Promis
 };
 
 // Delete an achievement (admin only)
-export const deleteAchievement = async (req: AuthRequest, res: Response): Promise<void> => {
+export const deleteAchievement = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const adminId = req.user?.id;
@@ -689,9 +688,9 @@ export const getAllUsers = async (req: Request, res: Response, next: NextFunctio
     const skip = (pageNum - 1) * limitNum;
 
     // Build where clause
-    const where: any = {};
+    const where: Prisma.UserWhereInput = {};
     if (role && ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'PLAYER'].includes(role as string)) {
-      where.role = role;
+      where.role = role as Role;
     }
 
     // Validate sort fields to prevent SQL injection
@@ -743,7 +742,7 @@ export const getAllUsers = async (req: Request, res: Response, next: NextFunctio
 };
 
 // Update user role (strict admin only)
-export const updateUserRole = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const updateUserRole = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const { id } = req.params;
   const { role } = req.body;
 
@@ -831,7 +830,7 @@ export const updateUserRole = async (req: AuthRequest, res: Response, next: Next
  * Delete a user (strict admin only)
  * Sends an email notification to the user about the account deletion
  */
-export const deleteUser = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const deleteUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const { id } = req.params;
   const { reason = 'Violation of terms of service' } = req.body;
 
@@ -886,7 +885,6 @@ export const deleteUser = async (req: AuthRequest, res: Response, next: NextFunc
       userId: id 
     });
   } catch (error) {
-    console.error('Error deleting user:', error);
     next(error);
   }
 };

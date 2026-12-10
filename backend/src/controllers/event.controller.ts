@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
-import { AuthRequest } from '../@types/AuthRequest';
 
 // Get all events
 export const getEvents = async (req: Request, res: Response, next: NextFunction) => {
@@ -65,7 +64,7 @@ export const getEvent = async (req: Request, res: Response, next: NextFunction) 
 };
 
 // Create event (admin only)
-export const createEvent = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const createEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { name, description, startDate, endDate, location, gameId } = req.body;
     const userId = req.user?.id;
@@ -108,7 +107,7 @@ export const createEvent = async (req: AuthRequest, res: Response, next: NextFun
 };
 
 // Update event (admin only)
-export const updateEvent = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = req.params;
     const { name, description, startDate, endDate, location } = req.body;
@@ -156,7 +155,7 @@ export const updateEvent = async (req: AuthRequest, res: Response, next: NextFun
 };
 
 // Delete event (admin only)
-export const deleteEvent = async (req: AuthRequest, res: Response, next: NextFunction) => {
+export const deleteEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = req.params;
     const userId = req.user?.id;

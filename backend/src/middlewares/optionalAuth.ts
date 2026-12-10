@@ -2,7 +2,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { JwtPayload } from '../@types/JwtPayload';
-import { AuthRequest } from '../@types/AuthRequest';
 import { isTokenBlacklisted } from '../utils/tokenBlacklist';
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -37,7 +36,7 @@ export const optionalAuth = async (
 
     const payload = jwt.verify(token, JWT_SECRET) as JwtPayload;
     if (payload.id && payload.role) {
-      (req as AuthRequest).user = {
+      req.user = {
         id: payload.id,
         email: payload.email,
         username: payload.username,

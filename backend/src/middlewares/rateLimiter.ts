@@ -31,8 +31,9 @@ const voteNominationLimiter = rateLimit({
   windowMs: WINDOW_1_MIN,
   max: 25, // 25 requests per minute per user
   keyGenerator: (req) => {
-    // Use user ID if authenticated, fallback to IP
-    return (req as any).user?.id || req.ip;
+    // Use user ID if authenticated, fall back to IP. Requests with neither
+    // share one bucket, as they did before.
+    return req.user?.id || req.ip || 'unknown-ip';
   },
   message: 'Too many votes/nominations, please slow down.'
 });
@@ -44,7 +45,7 @@ const voteNominationLimiter = rateLimit({
 const submissionLimiter = rateLimit({
   windowMs: WINDOW_1_HOUR,
   max: 8, // 8 submissions per hour per user
-  keyGenerator: (req) => (req as any).user?.id || req.ip,
+  keyGenerator: (req) => req.user?.id || req.ip || 'unknown-ip',
   message: 'Too many submissions, please try again later.'
 });
 
@@ -65,7 +66,7 @@ const readLimiter = rateLimit({
 const adminLimiter = rateLimit({
   windowMs: 1000, // 1 second
   max: 3, // 3 requests per second
-  keyGenerator: (req) => (req as any).user?.id || req.ip,
+  keyGenerator: (req) => req.user?.id || req.ip || 'unknown-ip',
   message: 'Too many admin requests, please slow down.'
 });
 

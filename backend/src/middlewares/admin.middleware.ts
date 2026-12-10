@@ -1,10 +1,9 @@
 // src/middlewares/admin.middleware.ts
-import { Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { AuthRequest } from '../@types/AuthRequest';
 
-export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const requireAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) {
       res.status(401).json({ message: 'Authentication required' });
@@ -44,7 +43,7 @@ export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFu
   }
 };
 
-export const requireStrictAdmin = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const requireStrictAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) {
       res.status(401).json({ message: 'Authentication required' });

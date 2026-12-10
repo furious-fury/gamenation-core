@@ -1,7 +1,6 @@
-import { Router, Response, NextFunction } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import { requireAuth } from "../middlewares/requireAuth";
 import { prisma } from "../lib/prisma";
-import { AuthRequest } from "../@types/AuthRequest";
 
 const router = Router();
 
@@ -9,7 +8,7 @@ const router = Router();
 router.use(requireAuth);
 
 // Get all teams
-router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+router.get("/", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const teams = await prisma.team.findMany({
         select: {
@@ -20,13 +19,12 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
       });
       res.json(teams);
     } catch (error) {
-      console.error("Failed to fetch teams:", error);
       next(error);
     }
   });
   
   // Create a new team
-  router.post("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  router.post("/", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { name } = req.body;
       
@@ -49,7 +47,6 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
   
       res.status(201).json(team);
     } catch (error) {
-      console.error("Failed to create team:", error);
       next(error);
     }
   });

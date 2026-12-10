@@ -6,7 +6,6 @@ const JWT_SECRET = process.env.JWT_SECRET!;
 interface DecodedToken {
   exp: number;
   id: string;
-  [key: string]: any;
 }
 
 export const addToBlacklist = async (token: string, reason?: string): Promise<void> => {
