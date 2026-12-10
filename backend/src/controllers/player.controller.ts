@@ -3,6 +3,44 @@ import { PlayerService } from '../services/player.service';
 import { prisma } from '../lib/prisma';
 import { isAdminRole } from '../utils/roles';
 
+const PROFILE_SELECT = {
+  id: true,
+  username: true,
+  displayName: true,
+  email: true,
+  role: true,
+  bio: true,
+  avatar: true,
+  socials: { select: { platform: true, url: true } },
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+/**
+ * Save a profile update. Socials live in the Social table, one row per
+ * platform: a URL upserts that row and an empty string deletes it. The user
+ * update runs last so the returned profile includes the new socials.
+ */
+const saveProfile = async (userId: string, body: Record<string, unknown>) => {
+  const { socials, ...fields } = body;
+  const socialWrites = Object.entries((socials ?? {}) as Record<string, string>).map(
+    ([platform, url]) =>
+      url
+        ? prisma.social.upsert({
+            where: { userId_platform: { userId, platform } },
+            create: { userId, platform, url },
+            update: { url },
+          })
+        : prisma.social.deleteMany({ where: { userId, platform } })
+  );
+
+  const results = await prisma.$transaction([
+    ...socialWrites,
+    prisma.user.update({ where: { id: userId }, data: fields, select: PROFILE_SELECT }),
+  ]);
+  return results[results.length - 1];
+};
+
 export class PlayerController {
   /**
    * Get current user's profile
@@ -250,20 +288,7 @@ export class PlayerController {
         delete updateData.fullName;
       }
 
-      const updatedUser = await prisma.user.update({
-        where: { id: userId },
-        data: {
-          ...updateData,
-        },
-        select: {
-          id: true,
-          username: true,
-          email: true,
-          role: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      });
+      const updatedUser = await saveProfile(userId, updateData);
 
       res.json(updatedUser);
     } catch (error) {
@@ -304,20 +329,7 @@ export class PlayerController {
       const updateData = { ...req.body };
       delete updateData.role;
 
-      const updatedUser = await prisma.user.update({
-        where: { id: userId },
-        data: {
-          ...updateData,
-        },
-        select: {
-          id: true,
-          username: true,
-          email: true,
-          role: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      });
+      const updatedUser = await saveProfile(userId, updateData);
 
       res.json(updatedUser);
     } catch (error) {

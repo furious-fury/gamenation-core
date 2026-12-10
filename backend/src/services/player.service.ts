@@ -3,8 +3,12 @@ import { prisma } from '../lib/prisma';
 export type PlayerProfile = {
   id: string;
   username: string;
+  displayName: string | null;
   email: string;
   role: string;
+  bio: string | null;
+  avatar: string | null;
+  socials: Array<{ platform: string; url: string }>;
   createdAt: Date;
   stats: {
     totalGames: number;
@@ -59,8 +63,12 @@ export class PlayerService {
         select: {
           id: true,
           username: true,
+          displayName: true,
           email: true,
           role: true,
+          bio: true,
+          avatar: true,
+          socials: { select: { platform: true, url: true } },
           createdAt: true,
         },
       }),

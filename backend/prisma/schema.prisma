@@ -16,6 +16,7 @@ model User {
   email     String   @unique
   password  String
   username  String   @unique
+  displayName String? // optional public name; clients fall back to username
   fullName  String
   status    String   @default("ACTIVE")
   emailVerified Boolean @default(false)
