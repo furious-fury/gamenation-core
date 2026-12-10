@@ -2,7 +2,7 @@
 import { Request, Response, NextFunction } from 'express';
 
 export function errorHandler(
-  err: any,
+  err: { status?: number; message?: string; stack?: string },
   _req: Request,
   res: Response,
   _next: NextFunction

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { AchievementStatus } from '@prisma/client';
+import { AchievementStatus, Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { sendAccountDeletionEmail } from '../services/email.service';
 
@@ -326,12 +326,12 @@ export const getAllAchievementsAdmin = async (req: Request, res: Response): Prom
     const limitNum = parseInt(limit as string);
     const skip = (pageNum - 1) * limitNum;
 
-    const where: any = {};
+    const where: Prisma.AchievementWhereInput = {};
     if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status as string)) {
       where.status = status as AchievementStatus;
     }
     if (userId) {
-      where.userId = userId;
+      where.userId = userId as string;
     }
 
     const [achievements, total] = await Promise.all([
@@ -491,7 +491,7 @@ export const updateNomination = async (req: Request, res: Response, next: NextFu
     }
 
     // Prepare update data
-    const updateData: any = {};
+    const updateData: Prisma.SoftNominationUncheckedUpdateInput = {};
     if (softAchievementId) {
       // Verify the soft achievement exists
       const softAchievement = await prisma.softAchievement.findUnique({
@@ -688,9 +688,9 @@ export const getAllUsers = async (req: Request, res: Response, next: NextFunctio
     const skip = (pageNum - 1) * limitNum;
 
     // Build where clause
-    const where: any = {};
+    const where: Prisma.UserWhereInput = {};
     if (role && ['SUPER_ADMIN', 'ADMIN', 'MODERATOR', 'PLAYER'].includes(role as string)) {
-      where.role = role;
+      where.role = role as Role;
     }
 
     // Validate sort fields to prevent SQL injection
