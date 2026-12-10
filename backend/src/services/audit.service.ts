@@ -1,4 +1,4 @@
-import { ActionType } from '@prisma/client';
+import { ActionType, Prisma } from '@prisma/client';
 import { Request } from 'express';
 import { prisma } from '../lib/prisma';
 
@@ -6,8 +6,8 @@ type AuditLogData = {
   action: ActionType;
   entityType: string;
   entityId?: string;
-  oldData?: any;
-  newData?: any;
+  oldData?: Prisma.InputJsonValue;
+  newData?: Prisma.InputJsonValue;
   ipAddress?: string | null;
   userAgent?: string | null;
   userId: string;
@@ -24,8 +24,10 @@ export class AuditService {
           action: data.action,
           entityType: data.entityType,
           entityId: data.entityId,
-          oldData: data.oldData || null,
-          newData: data.newData || null,
+          // An absent JSON field is stored as NULL. Prisma's types do not allow
+          // a plain null here.
+          oldData: data.oldData,
+          newData: data.newData,
           ipAddress: data.ipAddress || null,
           userAgent: data.userAgent || null,
           userId: data.userId,
@@ -46,7 +48,7 @@ export class AuditService {
     action: ActionType,
     entityType: string,
     entityId?: string,
-    data?: { oldData?: any; newData?: any }
+    data?: { oldData?: Prisma.InputJsonValue; newData?: Prisma.InputJsonValue }
   ) {
     const userId = req.user?.id;
     if (!userId) return null;
