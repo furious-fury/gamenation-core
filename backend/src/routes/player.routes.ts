@@ -53,9 +53,10 @@ router.get(
   PlayerController.getPlayerAchievements
 );
 
-// Get a player's recent activity
+// Get a player's recent activity (audit log: owner or admin only)
 router.get(
   '/:username/activity',
+  requireAuth,
   validate(paginationSchema),
   PlayerController.getPlayerActivity
 );
