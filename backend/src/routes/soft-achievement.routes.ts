@@ -2,6 +2,7 @@
 import { Router, Response, NextFunction } from "express";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireVerifiedEmail } from "../middlewares/requireVerifiedEmail";
+import { isAdminRole } from "../utils/roles";
 import { prisma } from "../lib/prisma";
 import { AuthRequest } from "../@types/AuthRequest";
 
@@ -152,7 +153,7 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
 router.post("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     // Check if user is admin/moderator
-    if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MODERATOR') {
+    if (!isAdminRole(req.user?.role) && req.user?.role !== 'MODERATOR') {
       res.status(403).json({ message: "Only admins and moderators can create nominations" });
       return;
     }

@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { PlayerController } from '../controllers/player.controller';
 import { requireAuth } from '../middlewares/requireAuth';
+import { requireStrictAdmin } from '../middlewares/admin.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { Role } from '@prisma/client';
 
 const router = Router();
 
@@ -29,22 +29,11 @@ const playerUpdateSchema = z.object({
     youtube: z.string().url('Invalid YouTube URL').optional().or(z.literal('')),
     discord: z.string().optional(),
   }).optional(),
-  // Admin only fields
-  role: z.nativeEnum(Role).optional(),
+  // Admin-only fields: the controllers drop them for non-admins. There is no
+  // role field: roles change only through PUT /admin/users/:id/role.
   status: z.enum(['ACTIVE', 'SUSPENDED', 'BANNED']).optional(),
   fullName: z.string().optional(),
-}).refine(
-  (data) => {
-    // Only allow role/status updates if the user is an admin
-    const adminFields = ['role', 'status', 'fullName'];
-    const hasAdminFields = Object.keys(data).some(key => adminFields.includes(key));
-    return !hasAdminFields || data.role === Role.ADMIN;
-  },
-  {
-    message: 'You do not have permission to update admin fields',
-    path: ['role', 'status', 'fullName'],
-  }
-);
+});
 
 // Get current user's profile (authenticated)
 router.get('/me', requireAuth, PlayerController.getMyProfile);
@@ -57,10 +46,11 @@ router.patch(
   PlayerController.updateMyProfile
 );
 
-// Update any user's profile (admin only)
+// Update any user's profile (admin only; requireStrictAdmin refreshes the role)
 router.patch(
   '/:id',
   requireAuth,
+  requireStrictAdmin,
   validate(playerUpdateSchema),
   PlayerController.updatePlayerProfile
 );
