@@ -8,10 +8,10 @@ import { playerUpdateSchema } from '../validators/player.validator';
 
 const router = Router();
 
-// Validation schemas
+// Query string schemas. Values stay strings; the controllers parse them.
 const paginationSchema = z.object({
-  limit: z.string().regex(/^\d+$/).transform(Number).optional().default('10'),
-  offset: z.string().regex(/^\d+$/).transform(Number).optional().default('0'),
+  limit: z.string().regex(/^\d+$/).optional().default('10'),
+  offset: z.string().regex(/^\d+$/).optional().default('0'),
 });
 
 const achievementsQuerySchema = z.object({
@@ -49,7 +49,7 @@ router.get('/:username/stats/:gameId', PlayerController.getPlayerGameStats);
 // Get a player's achievements with optional filtering
 router.get(
   '/:username/achievements',
-  validate(achievementsQuerySchema),
+  validate(achievementsQuerySchema, 'query'),
   PlayerController.getPlayerAchievements
 );
 
@@ -57,7 +57,7 @@ router.get(
 router.get(
   '/:username/activity',
   requireAuth,
-  validate(paginationSchema),
+  validate(paginationSchema, 'query'),
   PlayerController.getPlayerActivity
 );
 
