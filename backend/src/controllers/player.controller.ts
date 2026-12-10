@@ -80,8 +80,9 @@ export class PlayerController {
       // Get the profile
       const profile = await PlayerService.getPlayerProfile(user.id);
       
-      // For public profiles, remove sensitive information
-      const { email, ...publicProfile } = profile;
+      // For public profiles, remove private information. recentActivity comes
+      // from the audit log (logins, admin actions), which is not public.
+      const { email, recentActivity, ...publicProfile } = profile;
       
       res.json(publicProfile);
     } catch (error) {
@@ -225,6 +226,18 @@ export class PlayerController {
 
       if (!user) {
         return res.status(404).json({ error: 'Player not found' });
+      }
+
+      // The activity comes from the audit log, a security record: only the
+      // account owner or an admin may read it. Use the caller's current role,
+      // not the one in the JWT.
+      if (req.user?.id !== user.id) {
+        const caller = req.user
+          ? await prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true } })
+          : null;
+        if (!isAdminRole(caller?.role)) {
+          return res.status(403).json({ error: 'You can only view your own activity' });
+        }
       }
 
       // Parse pagination parameters
