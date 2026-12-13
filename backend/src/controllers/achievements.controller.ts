@@ -13,7 +13,9 @@ export async function submitAchievement(
 ): Promise<void> {
   try {
     const parsed = achievementSchema.parse(req.body);
-    const achievement = await createAchievement(parsed);
+    // requireAuth guards this route, so req.user is set. The submitter is
+    // always the signed-in player, never a field in the body.
+    const achievement = await createAchievement({ ...parsed, userId: req.user!.id });
     res.status(201).json(achievement);
   } catch (err) {
     next(err);

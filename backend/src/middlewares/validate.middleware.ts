@@ -1,18 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
 import { z, ZodError } from 'zod';
 
-type SchemaType<T extends z.ZodType> = z.infer<T>;
-
 export const validate = <T extends z.ZodType>(
-  schema: T
+  schema: T,
+  source: 'body' | 'query' = 'body'
 ) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      // Validate request body against the schema
-      const validatedData = await schema.parseAsync(req.body);
-      
-      // Replace the request body with the validated data
-      req.body = validatedData;
+      // Validate the request body or query string against the schema, and
+      // replace it with the validated data
+      req[source] = await schema.parseAsync(req[source]);
       
       next();
     } catch (error) {

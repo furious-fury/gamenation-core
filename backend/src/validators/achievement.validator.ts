@@ -5,5 +5,4 @@ export const achievementSchema = z.object({
   description: z.string().min(10, { message: "Description must be at least 10 characters long" }),
   gameId: z.string().uuid({ message: "A valid game ID is required" }),
   categoryId: z.string().uuid({ message: "A valid category ID is required" }),
-  userId: z.string().uuid({ message: "A valid user ID is required" }),
 });

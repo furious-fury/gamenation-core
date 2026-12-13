@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { PlayerService } from '../services/player.service';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { z } from 'zod';
 import { isAdminRole } from '../utils/roles';
@@ -41,6 +42,20 @@ const saveProfile = async (userId: string, body: z.infer<typeof playerUpdateSche
     prisma.user.update({ where: { id: userId }, data: fields, select: PROFILE_SELECT }),
   ]);
   return results[results.length - 1];
+};
+
+/**
+ * True when the caller owns the account or is an admin. Uses the caller's
+ * current role from the database, because the role in the JWT may be stale.
+ */
+const isOwnerOrAdmin = async (req: Request, ownerId: string) => {
+  if (!req.user) return false;
+  if (req.user.id === ownerId) return true;
+  const caller = await prisma.user.findUnique({
+    where: { id: req.user.id },
+    select: { role: true },
+  });
+  return isAdminRole(caller?.role);
 };
 
 export class PlayerController {
@@ -151,13 +166,12 @@ export class PlayerController {
         return res.status(404).json({ error: 'Player not found' });
       }
 
-      // Build where clause
-      const where: any = { userId: user.id };
-      
-      // Filter by status if provided
-      if (status) {
-        where.status = status;
-      }
+      // The owner and admins may see every status and filter by it. Everyone
+      // else sees approved achievements only. (status is validated by the route.)
+      const where: Prisma.AchievementWhereInput = {
+        userId: user.id,
+        status: (await isOwnerOrAdmin(req, user.id)) ? status : 'APPROVED',
+      };
 
       // Parse pagination parameters
       const take = Math.min(parseInt(limit, 10) || 10, 100);
@@ -231,15 +245,9 @@ export class PlayerController {
       }
 
       // The activity comes from the audit log, a security record: only the
-      // account owner or an admin may read it. Use the caller's current role,
-      // not the one in the JWT.
-      if (req.user?.id !== user.id) {
-        const caller = req.user
-          ? await prisma.user.findUnique({ where: { id: req.user.id }, select: { role: true } })
-          : null;
-        if (!isAdminRole(caller?.role)) {
-          return res.status(403).json({ error: 'You can only view your own activity' });
-        }
+      // account owner or an admin may read it.
+      if (!(await isOwnerOrAdmin(req, user.id))) {
+        return res.status(403).json({ error: 'You can only view your own activity' });
       }
 
       // Parse pagination parameters

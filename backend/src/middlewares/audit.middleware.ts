@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { ActionType } from '@prisma/client';
+import { ActionType, Prisma } from '@prisma/client';
 import { AuditService } from '../services/audit.service';
 
 type AuditOptions = {
@@ -7,61 +7,43 @@ type AuditOptions = {
   entityType: string;
   entityIdParam?: string; // Name of the parameter containing the entity ID
   getEntityId?: (req: Request) => string | undefined;
-  getOldData?: (req: Request) => any;
-  getNewData?: (req: Request) => any;
+  getOldData?: (req: Request) => Prisma.InputJsonValue | undefined;
+  getNewData?: (req: Request) => Prisma.InputJsonValue | undefined;
 };
 
 /**
- * Middleware to audit an action
+ * Middleware to audit an action. It logs once the response has been sent, so
+ * async handlers have finished and the final status code is known. Only
+ * successful (2xx) responses are logged.
  */
 export function audit(options: AuditOptions) {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    // Store the original send function
-    const originalSend = res.send;
-    let responseBody: any;
+  return (req: Request, res: Response, next: NextFunction) => {
+    // Express may reset req.params after the route, so keep a copy.
+    const params = { ...req.params };
 
-    // Override the send function to capture the response
-    res.send = function (body?: any): any {
-      responseBody = body;
-      return originalSend.call(this, body);
+    // Capture the body passed to res.json, before it is serialised.
+    let body: unknown;
+    const originalJson = res.json.bind(res);
+    res.json = (payload) => {
+      body = payload;
+      return originalJson(payload);
     };
 
-    // Move to the next middleware/route handler
-    try {
-      await next();
+    res.on('finish', () => {
+      if (res.statusCode < 200 || res.statusCode >= 300) return;
 
-      // Only log successful requests (status code 2xx)
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        try {
-          const entityId = options.getEntityId
-            ? options.getEntityId(req)
-            : options.entityIdParam
-            ? req.params[options.entityIdParam]
-            : undefined;
+      const entityId =
+        options.getEntityId?.(req) ??
+        (options.entityIdParam ? params[options.entityIdParam] : undefined);
+      const responseData = (body as { data?: Prisma.InputJsonValue } | undefined)?.data;
 
-          await AuditService.logFromRequest(
-            req,
-            options.action,
-            options.entityType,
-            entityId,
-            {
-              oldData: options.getOldData?.(req),
-              newData: options.getNewData?.(req) || responseBody?.data,
-            }
-          );
-        } catch (error) {
-          console.error('Failed to log audit action:', error);
-          // Don't fail the request if audit logging fails
-        }
-      }
-    } catch (error) {
-      // Log the error but let the error handler handle it
-      console.error('Error in audit middleware:', error);
-      throw error;
-    } finally {
-      // Restore the original send function
-      res.send = originalSend;
-    }
+      AuditService.logFromRequest(req, options.action, options.entityType, entityId, {
+        oldData: options.getOldData?.(req),
+        newData: options.getNewData?.(req) ?? responseData,
+      }).catch((error) => console.error('Failed to log audit action:', error));
+    });
+
+    next();
   };
 }
 

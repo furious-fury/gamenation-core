@@ -584,11 +584,16 @@ export const deleteNomination = async (req: Request, res: Response, next: NextFu
 export const updateAchievement = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { title, description, game, categoryId, evidenceUrl, status } = req.body;
+    const { title, description, gameId, categoryId, status } = req.body;
     const adminId = req.user?.id;
 
     if (!adminId) {
       res.status(401).json({ message: 'Admin authentication required' });
+      return;
+    }
+
+    if (status !== undefined && !Object.values(AchievementStatus).includes(status)) {
+      res.status(400).json({ message: 'Invalid status. Must be one of: PENDING, APPROVED, REJECTED' });
       return;
     }
 
@@ -603,13 +608,21 @@ export const updateAchievement = async (req: Request, res: Response): Promise<vo
     }
 
     // Prepare update data
-    const updateData: any = {
+    const updateData: Prisma.AchievementUncheckedUpdateInput = {
       ...(title && { title }),
       ...(description && { description }),
-      ...(game && { game }),
-      ...(evidenceUrl && { evidenceUrl }),
       ...(status && { status }),
     };
+
+    // If the game is being updated, verify it exists
+    if (gameId) {
+      const game = await prisma.game.findUnique({ where: { id: gameId } });
+      if (!game) {
+        res.status(404).json({ message: 'Game not found' });
+        return;
+      }
+      updateData.gameId = gameId;
+    }
 
     // If category is being updated, verify it exists
     if (categoryId) {
